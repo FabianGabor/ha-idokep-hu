@@ -1,0 +1,136 @@
+{
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "default": "mdi:thermometer"
+      },
+      "condition": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "condition_hu": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "sunrise": {
+        "default": "mdi:weather-sunset-up"
+      },
+      "sunset": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "short_forecast": {
+        "default": "mdi:weather-cloudy-clock"
+      },
+      "phenomenon_today": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "phenomenon_tomorrow": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "next_phenomenon": {
+        "default": "mdi:calendar-arrow-right"
+      },
+      "nearest_observation": {
+        "default": "mdi:map-marker-account"
+      },
+      "alert_thunderstorm": {
+        "default": "mdi:weather-lightning"
+      },
+      "alert_wind": {
+        "default": "mdi:weather-windy"
+      },
+      "alert_rain": {
+        "default": "mdi:weather-pouring"
+      },
+      "alert_freezing_rain": {
+        "default": "mdi:weather-snowy-rainy"
+      },
+      "alert_blowing_snow": {
+        "default": "mdi:weather-snowy-heavy"
+      },
+      "alert_snow": {
+        "default": "mdi:weather-snowy"
+      },
+      "alert_fog": {
+        "default": "mdi:weather-fog"
+      },
+      "alert_frost": {
+        "default": "mdi:snowflake-alert"
+      },
+      "alert_heat": {
+        "default": "mdi:thermometer-high"
+      },
+      "station_pressure": {
+        "default": "mdi:gauge"
+      },
+      "station_humidity": {
+        "default": "mdi:water-percent"
+      },
+      "station_wind_bearing": {
+        "default": "mdi:compass-outline"
+      },
+      "station_wind_speed": {
+        "default": "mdi:weather-windy"
+      },
+      "station_wind_gust": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "station_precipitation_intensity": {
+        "default": "mdi:weather-pouring"
+      },
+      "station_precipitation_24h": {
+        "default": "mdi:weather-rainy"
+      },
+      "station_measured_at": {
+        "default": "mdi:clock-outline"
+      },
+      "measured_temperature": {
+        "default": "mdi:thermometer"
+      },
+      "measured_pressure": {
+        "default": "mdi:gauge"
+      },
+      "measured_humidity": {
+        "default": "mdi:water-percent"
+      },
+      "measured_wind_bearing": {
+        "default": "mdi:compass-outline"
+      },
+      "measured_wind_speed": {
+        "default": "mdi:weather-windy"
+      },
+      "measured_wind_gust": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "measured_precipitation_intensity": {
+        "default": "mdi:weather-pouring"
+      },
+      "measured_precipitation_24h": {
+        "default": "mdi:weather-rainy"
+      }
+    },
+    "binary_sensor": {
+      "storm_expected_1h": {
+        "default": "mdi:weather-lightning"
+      },
+      "weather_alert": {
+        "default": "mdi:alert"
+      },
+      "alert_yellow": {
+        "default": "mdi:alert"
+      },
+      "alert_orange": {
+        "default": "mdi:alert-octagon"
+      },
+      "alert_red": {
+        "default": "mdi:alert-octagon"
+      }
+    },
+    "camera": {
+      "radar_image": {
+        "default": "mdi:radar"
+      },
+      "radar_video": {
+        "default": "mdi:radar"
+      }
+    }
+  }
+}
