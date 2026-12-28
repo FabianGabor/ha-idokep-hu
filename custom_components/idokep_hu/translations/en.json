@@ -1,0 +1,540 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Időkép",
+        "description": "This Home Assistant also has locations of the earlier Időkép integration.",
+        "menu_options": {
+          "takeover": "Take over the earlier locations",
+          "location": "Add a new location"
+        }
+      },
+      "takeover": {
+        "title": "Take over the earlier locations",
+        "description": "Locations to take over: {locations}\n\nThe settings, weather stations, devices and entities are moved. Entity IDs stay the same, so history, dashboards and automations are kept. The old entries are disabled, then deleted after about 5 minutes.\n\nLeft out because they are disabled or already configured here: {skipped}"
+      },
+      "location": {
+        "title": "Add an Időkép location",
+        "description": "Enter a Hungarian settlement as it appears on idokep.hu (for example Budapest or Győr).",
+        "data": {
+          "location": "Location"
+        },
+        "data_description": {
+          "location": "Enter a settlement name as shown on Időkép, for example Győr. For a Budapest district use Budapest XI. ker (Budapest XI. kerület also works). Accents are optional."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the Időkép location",
+        "description": "Your entities are kept; only the location they report on changes.",
+        "data": {
+          "location": "Location"
+        },
+        "data_description": {
+          "location": "Enter a settlement name as shown on Időkép, for example Győr. For a Budapest district use Budapest XI. ker (Budapest XI. kerület also works). Accents are optional."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach idokep.hu. Check your internet connection and try again.",
+      "cannot_read_data": "Could not read the data from idokep.hu. Try again later.",
+      "invalid_location": "Időkép does not know this location and returned data for {resolved} instead. Check the spelling on idokep.hu.",
+      "unknown": "Unexpected error, see the Home Assistant log for details."
+    },
+    "abort": {
+      "already_configured": "This location is already configured.",
+      "reconfigure_successful": "The location was changed successfully.",
+      "nothing_to_take_over": "There is no location to take over."
+    },
+    "create_entry": {
+      "default": "Configured location: {location}",
+      "takeover": "Locations taken over: {locations}. The old entries disappear in about 5 minutes; after that the earlier integration can be removed."
+    }
+  },
+  "config_subentries": {
+    "station": {
+      "entry_type": "Weather station",
+      "initiate_flow": {
+        "user": "Add weather station",
+        "reconfigure": "Change order"
+      },
+      "step": {
+        "user": {
+          "title": "Add a weather station",
+          "description": "Enter the name of the Időkép user who owns the station.",
+          "data": {
+            "user": "User name"
+          },
+          "data_description": {
+            "user": "The part after automata/ in the address of the station page on idokep.hu. You can also paste the full address."
+          }
+        },
+        "reconfigure": {
+          "title": "Order of the station",
+          "description": "If the location has several stations, the “Measured…” sensors show the value of the first station in the order that has fresh data. Station: {station}",
+          "data": {
+            "priority": "Position"
+          },
+          "data_description": {
+            "priority": "The place of the station in the order; 1 is the first. If empty, the order of adding counts."
+          }
+        }
+      },
+      "error": {
+        "cannot_connect": "Időkép could not be reached. Check your internet connection and try again.",
+        "cannot_read_data": "The data of the station could not be read. Try again later.",
+        "station_not_found": "This user has no station on Időkép. Check the name.",
+        "unknown": "Unexpected error; see the Home Assistant log for details."
+      },
+      "abort": {
+        "already_configured": "This station has already been added to this location."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Observations on the map",
+        "description": "Only the observations of the Időkép map inside this area are shown.",
+        "data": {
+          "area": "Area"
+        },
+        "data_description": {
+          "area": "By default 80 km around the home set in Home Assistant. Move the centre to your settlement and adjust the radius."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperature"
+      },
+      "condition": {
+        "name": "Weather condition",
+        "state": {
+          "cloudy": "Cloudy",
+          "exceptional": "Exceptional",
+          "fog": "Fog",
+          "hail": "Hail",
+          "lightning": "Lightning",
+          "lightning-rainy": "Lightning, rainy",
+          "partlycloudy": "Partly cloudy",
+          "pouring": "Pouring",
+          "rainy": "Rainy",
+          "snowy": "Snowy",
+          "snowy-rainy": "Snowy, rainy",
+          "sunny": "Sunny",
+          "windy": "Windy"
+        }
+      },
+      "condition_hu": {
+        "name": "Weather condition (Hungarian)"
+      },
+      "sunrise": {
+        "name": "Sunrise"
+      },
+      "sunset": {
+        "name": "Sunset"
+      },
+      "short_forecast": {
+        "name": "Short forecast"
+      },
+      "phenomenon_today": {
+        "name": "Weather phenomenon today",
+        "state": {
+          "none": "None"
+        }
+      },
+      "phenomenon_tomorrow": {
+        "name": "Weather phenomenon tomorrow",
+        "state": {
+          "none": "None"
+        }
+      },
+      "next_phenomenon": {
+        "name": "Next weather phenomenon",
+        "state": {
+          "none": "None"
+        }
+      },
+      "nearest_observation": {
+        "name": "Nearest observation",
+        "state": {
+          "cloudy": "Cloudy",
+          "exceptional": "Exceptional",
+          "fog": "Fog",
+          "hail": "Hail",
+          "lightning": "Lightning",
+          "lightning-rainy": "Lightning, rainy",
+          "partlycloudy": "Partly cloudy",
+          "pouring": "Pouring",
+          "rainy": "Rainy",
+          "snowy": "Snowy",
+          "snowy-rainy": "Snowy, rainy",
+          "sunny": "Sunny",
+          "windy": "Windy"
+        }
+      },
+      "alert_thunderstorm": {
+        "name": "Thunderstorm alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_wind": {
+        "name": "Wind alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_rain": {
+        "name": "Rain alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_freezing_rain": {
+        "name": "Freezing rain alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_blowing_snow": {
+        "name": "Blowing snow alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_snow": {
+        "name": "Snow alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_fog": {
+        "name": "Fog alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_frost": {
+        "name": "Frost alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "alert_heat": {
+        "name": "Heat alert",
+        "state": {
+          "none": "None",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Now",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          },
+          "today": {
+            "name": "Today",
+            "state": {
+              "none": "None",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red"
+            }
+          }
+        }
+      },
+      "station_pressure": {
+        "name": "Pressure"
+      },
+      "station_humidity": {
+        "name": "Humidity"
+      },
+      "station_wind_bearing": {
+        "name": "Wind direction"
+      },
+      "station_wind_speed": {
+        "name": "Wind speed"
+      },
+      "station_wind_gust": {
+        "name": "Wind gust"
+      },
+      "station_precipitation_intensity": {
+        "name": "Precipitation intensity"
+      },
+      "station_precipitation_24h": {
+        "name": "24-hour precipitation"
+      },
+      "station_measured_at": {
+        "name": "Last measurement"
+      },
+      "measured_temperature": {
+        "name": "Measured temperature"
+      },
+      "measured_pressure": {
+        "name": "Measured pressure"
+      },
+      "measured_humidity": {
+        "name": "Measured humidity"
+      },
+      "measured_wind_bearing": {
+        "name": "Measured wind direction"
+      },
+      "measured_wind_speed": {
+        "name": "Measured wind speed"
+      },
+      "measured_wind_gust": {
+        "name": "Measured wind gust"
+      },
+      "measured_precipitation_intensity": {
+        "name": "Measured precipitation intensity"
+      },
+      "measured_precipitation_24h": {
+        "name": "Measured 24-hour precipitation"
+      }
+    },
+    "binary_sensor": {
+      "idokep_connectivity": {
+        "name": "Connectivity"
+      },
+      "storm_expected_1h": {
+        "name": "Storm expected in next hour"
+      },
+      "weather_alert": {
+        "name": "Weather alert"
+      },
+      "alert_yellow": {
+        "name": "Yellow weather alert"
+      },
+      "alert_orange": {
+        "name": "Orange weather alert"
+      },
+      "alert_red": {
+        "name": "Red weather alert"
+      }
+    },
+    "camera": {
+      "radar_image": {
+        "name": "Radar image"
+      },
+      "radar_video": {
+        "name": "Radar video"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not reach idokep.hu for {location}: {error}"
+    },
+    "wrong_location": {
+      "message": "idokep.hu returned {resolved} instead of {location}; refusing to publish data for the wrong location"
+    },
+    "rate_limited": {
+      "message": "idokep.hu is rate limiting requests for {location}, backing off"
+    },
+    "parse_error": {
+      "message": "The idokep.hu page for {location} could not be parsed"
+    },
+    "takeover_not_unloaded": {
+      "message": "The {location} entry of the earlier integration is still in use, so the takeover continues later. If this persists, restart Home Assistant."
+    }
+  },
+  "issues": {
+    "location_not_found": {
+      "title": "Időkép does not know the location {location}",
+      "description": "idokep.hu returned data for {resolved} instead of {location}, so entities that report weather data are unavailable. Open Settings → Devices & services → Időkép and reconfigure the entry with a valid settlement name. This issue clears once the location is recognised."
+    }
+  }
+}

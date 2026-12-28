@@ -1,0 +1,54 @@
+---
+name: "Hibabejelentés"
+description: "Hiba bejelentése az integrációval kapcsolatban"
+body:
+- type: markdown
+  attributes:
+    value: Új hibajegy nyitása előtt keresd meg a meglévő hibajegyek között, hogy más is tapasztalta-e ugyanezt a problémát.
+- type: textarea
+  attributes:
+    label: "Rendszerállapot adatai"
+    description: "Másold be a Home Assistant Rendszerállapot kártyájának adatait (https://www.home-assistant.io/more-info/system-health#github-issues)"
+  validations:
+    required: true
+- type: checkboxes
+  attributes:
+    label: Ellenőrzőlista
+    options:
+      - label: Bekapcsoltam a hibakeresési naplózást a telepítésemben.
+        required: true
+      - label: A lehető legpontosabban kitöltöttem a hibabejelentési sablont.
+        required: true
+      - label: Ez a hibajegy csak egy problémát tartalmaz (több probléma esetén mindegyikhez külön hibajegyet nyitok).
+        required: true
+      - label: Ez a hibajegy nem ismétli meg a [korábbi hibajegyek](https://github.com/ludeeus/integration_blueprint/issues?q=is%3Aissue+label%3A%22Bug%22+) egyikét sem.
+        required: true
+- type: textarea
+  attributes:
+    label: "A probléma leírása"
+    description: "Írd le egyértelműen és tömören a problémát."
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: A reprodukálás lépései
+    description: "A hiba reprodukálásának lépései nélkül nehéz javítani a problémát. Fontos, hogy kitöltsd ezt a részt; enélkül a hibajegyet lezárjuk."
+    value: |
+      1.
+      2.
+      3.
+      ...
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: "Hibakeresési napló"
+    description: "A hibakeresési naplózás bekapcsolásához lásd: https://www.home-assistant.io/integrations/logger/. A naplónak **mindent** tartalmaznia kell a Home Assistant indításától a hiba jelentkezéséig."
+    render: text
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: "Diagnosztikai adatok"
+    description: "Húzd ide a diagnosztikai fájlt. (További információ: https://www.home-assistant.io/integrations/diagnostics/)"

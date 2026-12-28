@@ -1,0 +1,540 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Időkép",
+        "description": "A korábbi Időkép integráció helyszíneit is megtaláltam ebben a Home Assistantban.",
+        "menu_options": {
+          "takeover": "A korábbi helyszínek átvétele",
+          "location": "Új helyszín hozzáadása"
+        }
+      },
+      "takeover": {
+        "title": "A korábbi helyszínek átvétele",
+        "description": "Átvehető helyszínek: {locations}\n\nÁtkerülnek a beállítások, az időjárás-állomások, az eszközök és az entitások. Az entitásazonosítók nem változnak, ezért az előzmények, az irányítópultok és az automatizálások megmaradnak. A régi bejegyzéseket az integráció letiltja, majd kb. 5 perc múlva törli.\n\nKimarad, mert le van tiltva, vagy már szerepel itt: {skipped}"
+      },
+      "location": {
+        "title": "Időkép helyszín hozzáadása",
+        "description": "Add meg a települést úgy, ahogy az idokep.hu oldalon szerepel (például Budapest vagy Győr).",
+        "data": {
+          "location": "Helyszín"
+        },
+        "data_description": {
+          "location": "Az Időképen szereplő településnév, például Győr. Budapesti kerület: Budapest XI. ker (a Budapest XI. kerület alak is jó). Ékezetekkel és anélkül is megadható."
+        }
+      },
+      "reconfigure": {
+        "title": "Időkép helyszín módosítása",
+        "description": "Az entitások megmaradnak, csak a helyszín változik.",
+        "data": {
+          "location": "Helyszín"
+        },
+        "data_description": {
+          "location": "Az Időképen szereplő településnév, például Győr. Budapesti kerület: Budapest XI. ker (a Budapest XI. kerület alak is jó). Ékezetekkel és anélkül is megadható."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Az idokep.hu nem érhető el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
+      "cannot_read_data": "Az idokep.hu adatai nem olvashatók. Próbáld újra később.",
+      "invalid_location": "Az Időkép nem ismeri ezt a helyszínt, helyette {resolved} adatait küldte. Ellenőrizd az írásmódot az idokep.hu oldalon.",
+      "unknown": "Váratlan hiba, a részleteket a Home Assistant naplóban találod."
+    },
+    "abort": {
+      "already_configured": "Ez a helyszín már be van állítva.",
+      "reconfigure_successful": "A helyszín sikeresen módosult.",
+      "nothing_to_take_over": "Nincs átvehető helyszín."
+    },
+    "create_entry": {
+      "default": "Beállított helyszín: {location}",
+      "takeover": "Átvett helyszínek: {locations}. Kb. 5 perc múlva a régi bejegyzések eltűnnek, ezután a korábbi integráció eltávolítható."
+    }
+  },
+  "config_subentries": {
+    "station": {
+      "entry_type": "Időjárás-állomás",
+      "initiate_flow": {
+        "user": "Időjárás-állomás hozzáadása",
+        "reconfigure": "Sorrend módosítása"
+      },
+      "step": {
+        "user": {
+          "title": "Időjárás-állomás hozzáadása",
+          "description": "Add meg annak az Időkép-felhasználónak a nevét, akihez az állomás tartozik.",
+          "data": {
+            "user": "Felhasználónév"
+          },
+          "data_description": {
+            "user": "Az állomás idokep.hu oldalának címében az automata/ utáni rész. A teljes cím is bemásolható."
+          }
+        },
+        "reconfigure": {
+          "title": "Az állomás sorrendje",
+          "description": "Ha a helyszínhez több állomás tartozik, a „Mért…” szenzorok a sorrendben az első olyan állomás értékét mutatják, amelyiknek van friss adata. Állomás: {station}",
+          "data": {
+            "priority": "Sorszám"
+          },
+          "data_description": {
+            "priority": "Az állomás helye a sorban, az 1-es az első. Üresen hagyva a hozzáadás sorrendje számít."
+          }
+        }
+      },
+      "error": {
+        "cannot_connect": "Az Időkép nem érhető el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
+        "cannot_read_data": "Az állomás adatai nem olvashatók. Próbáld újra később.",
+        "station_not_found": "Ennek a felhasználónak nincs állomása az Időképen. Ellenőrizd a nevet.",
+        "unknown": "Váratlan hiba, a részleteket a Home Assistant naplóban találod."
+      },
+      "abort": {
+        "already_configured": "Ez az állomás már hozzá van adva ehhez a helyszínhez."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Észlelések a térképen",
+        "description": "Az Időkép-térkép észlelései közül csak az ezen a területen belüliek jelennek meg.",
+        "data": {
+          "area": "Terület"
+        },
+        "data_description": {
+          "area": "Alapból a Home Assistantban beállított otthon 80 km-es környezete. Mozgasd a középpontot a településedre, és állítsd be a sugarat."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Hőmérséklet"
+      },
+      "condition": {
+        "name": "Időjárási állapot",
+        "state": {
+          "cloudy": "Felhős",
+          "exceptional": "Rendkívüli",
+          "fog": "Köd",
+          "hail": "Jégeső",
+          "lightning": "Villámlás",
+          "lightning-rainy": "Zivatar",
+          "partlycloudy": "Részben felhős",
+          "pouring": "Felhőszakadás",
+          "rainy": "Esős",
+          "snowy": "Havazás",
+          "snowy-rainy": "Havas eső",
+          "sunny": "Napos",
+          "windy": "Szeles"
+        }
+      },
+      "condition_hu": {
+        "name": "Időjárás leírása"
+      },
+      "sunrise": {
+        "name": "Napkelte"
+      },
+      "sunset": {
+        "name": "Napnyugta"
+      },
+      "short_forecast": {
+        "name": "Rövid előrejelzés"
+      },
+      "phenomenon_today": {
+        "name": "Mai időjárási jelenség",
+        "state": {
+          "none": "Nincs"
+        }
+      },
+      "phenomenon_tomorrow": {
+        "name": "Holnapi időjárási jelenség",
+        "state": {
+          "none": "Nincs"
+        }
+      },
+      "next_phenomenon": {
+        "name": "Következő időjárási jelenség",
+        "state": {
+          "none": "Nincs"
+        }
+      },
+      "nearest_observation": {
+        "name": "Legközelebbi észlelés",
+        "state": {
+          "cloudy": "Felhős",
+          "exceptional": "Rendkívüli",
+          "fog": "Köd",
+          "hail": "Jégeső",
+          "lightning": "Villámlás",
+          "lightning-rainy": "Zivatar",
+          "partlycloudy": "Részben felhős",
+          "pouring": "Felhőszakadás",
+          "rainy": "Esős",
+          "snowy": "Havazás",
+          "snowy-rainy": "Havas eső",
+          "sunny": "Napos",
+          "windy": "Szeles"
+        }
+      },
+      "alert_thunderstorm": {
+        "name": "Zivatarriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_wind": {
+        "name": "Szélriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_rain": {
+        "name": "Esőriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_freezing_rain": {
+        "name": "Ónoseső-riasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_blowing_snow": {
+        "name": "Hófúvás-riasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_snow": {
+        "name": "Havazásriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_fog": {
+        "name": "Ködriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_frost": {
+        "name": "Fagyriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "alert_heat": {
+        "name": "Hőségriasztás",
+        "state": {
+          "none": "Nincs",
+          "yellow": "Sárga",
+          "orange": "Narancs",
+          "red": "Piros"
+        },
+        "state_attributes": {
+          "now": {
+            "name": "Most",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          },
+          "today": {
+            "name": "Ma",
+            "state": {
+              "none": "Nincs",
+              "yellow": "Sárga",
+              "orange": "Narancs",
+              "red": "Piros"
+            }
+          }
+        }
+      },
+      "station_pressure": {
+        "name": "Légnyomás"
+      },
+      "station_humidity": {
+        "name": "Páratartalom"
+      },
+      "station_wind_bearing": {
+        "name": "Szélirány"
+      },
+      "station_wind_speed": {
+        "name": "Szélerő"
+      },
+      "station_wind_gust": {
+        "name": "Széllökés"
+      },
+      "station_precipitation_intensity": {
+        "name": "Csapadékintenzitás"
+      },
+      "station_precipitation_24h": {
+        "name": "24 órás csapadék"
+      },
+      "station_measured_at": {
+        "name": "Utolsó mérés"
+      },
+      "measured_temperature": {
+        "name": "Mért hőmérséklet"
+      },
+      "measured_pressure": {
+        "name": "Mért légnyomás"
+      },
+      "measured_humidity": {
+        "name": "Mért páratartalom"
+      },
+      "measured_wind_bearing": {
+        "name": "Mért szélirány"
+      },
+      "measured_wind_speed": {
+        "name": "Mért szélerő"
+      },
+      "measured_wind_gust": {
+        "name": "Mért széllökés"
+      },
+      "measured_precipitation_intensity": {
+        "name": "Mért csapadékintenzitás"
+      },
+      "measured_precipitation_24h": {
+        "name": "Mért 24 órás csapadék"
+      }
+    },
+    "binary_sensor": {
+      "idokep_connectivity": {
+        "name": "Elérhetőség"
+      },
+      "storm_expected_1h": {
+        "name": "Vihar várható az elkövetkező órában"
+      },
+      "weather_alert": {
+        "name": "Időjárási riasztás"
+      },
+      "alert_yellow": {
+        "name": "Sárga időjárási riasztás"
+      },
+      "alert_orange": {
+        "name": "Narancs időjárási riasztás"
+      },
+      "alert_red": {
+        "name": "Piros időjárási riasztás"
+      }
+    },
+    "camera": {
+      "radar_image": {
+        "name": "Radarkép"
+      },
+      "radar_video": {
+        "name": "Radarvideó"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Az idokep.hu nem érhető el ({location}): {error}"
+    },
+    "wrong_location": {
+      "message": "Az idokep.hu a(z) {location} helyett {resolved} adatait küldte; az integráció nem teszi közzé a rossz helyszín adatait"
+    },
+    "rate_limited": {
+      "message": "Az idokep.hu korlátozza a lekérdezéseket ({location}), várakozás"
+    },
+    "parse_error": {
+      "message": "Az idokep.hu oldal nem dolgozható fel ({location})"
+    },
+    "takeover_not_unloaded": {
+      "message": "A korábbi integráció {location} bejegyzése még használatban van, ezért az átvétel később folytatódik. Ha tartósan ezt látod, indítsd újra a Home Assistantot."
+    }
+  },
+  "issues": {
+    "location_not_found": {
+      "title": "Az Időkép nem ismeri a(z) {location} helyszínt",
+      "description": "Az idokep.hu a(z) {location} helyett {resolved} adatait küldte, ezért az időjárási adatokat mutató entitások nem érhetők el. A Beállítások → Eszközök és szolgáltatások → Időkép oldalon konfiguráld újra a bejegyzést érvényes településnévvel. A probléma megszűnik, amint az Időkép felismeri a helyszínt."
+    }
+  }
+}
