@@ -22,7 +22,6 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
 from .const import CONF_LOCATION, CONF_TAKEOVER_FROM, DOMAIN, LOGGER
@@ -248,16 +247,21 @@ def _async_move(
             )
         ):
             continue
+        # Only what changes: leaving a value out keeps it, passing None clears it.
+        changes: dict[str, str] = {}
+        if subentry_id is not None:
+            changes["new_config_subentry_id"] = subentry_id
+        if unique_id != entity.unique_id:
+            changes["new_unique_id"] = unique_id
         entity_registry.async_update_entity_platform(
             entity.entity_id,
             target_domain,
             new_config_entry_id=target.entry_id,
-            new_config_subentry_id=UNDEFINED if subentry_id is None else subentry_id,
-            new_unique_id=UNDEFINED if unique_id == entity.unique_id else unique_id,
             # Very old versions had a separate device for the weather entity.
             new_device_id=entity.device_id
             if entity.device_id in usable_devices
             else None,
+            **changes,
         )
     for device_id, (identifier, subentry_id) in devices.items():
         device_registry.async_update_device(
