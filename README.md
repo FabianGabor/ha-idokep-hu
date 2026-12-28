@@ -387,7 +387,9 @@ A korábbi [HA-Idokep](https://github.com/FabianGabor/HA-Idokep) integráció az
 
 **Amit kézzel kell átírni, ha használod:** az `integration_entities('idokep')` sablon és a `custom_components.idokep` naplózási beállítás, mindkettőben `idokep_hu` lesz az új azonosító.
 
-Ha az átvétel félbeszakad, például áramszünet miatt, a következő indításkor magától folytatódik.
+**Ha 2026.12.0 előtti verzióról váltasz:** az időjárás entitás `precipitation` attribútuma a mai napra várt csapadék. A 2026.12.1 béta verzióinak veszélyjelzés entitásait az időjárási jelenségek szenzorai váltották fel, ezért nem kerülnek át.
+
+Ha az 5 perc letelte előtt törlöd az új bejegyzést, minden visszakerül a régihez. Ha az átvétel félbeszakad, például áramszünet miatt, a következő indításkor magától folytatódik.
 
 ## Hibák, fejlesztés
 

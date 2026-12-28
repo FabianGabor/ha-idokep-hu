@@ -13,7 +13,7 @@ body:
         required: true
       - label: Ez csak egy funkciójavaslatot tartalmaz (több ötlet esetén mindegyikhez külön javaslatot nyitok).
         required: true
-      - label: Ez a javaslat nem ismétli meg a [korábbi funkciójavaslatok](https://github.com/ludeeus/integration_blueprint/issues?q=is%3Aissue+label%3A%22Feature+Request%22+) egyikét sem.
+      - label: Ez a javaslat nem ismétli meg a [korábbi funkciójavaslatok](https://github.com/FabianGabor/ha-idokep-hu/issues?q=is%3Aissue+label%3A%22Feature+Request%22+) egyikét sem.
         required: true
 
 - type: textarea

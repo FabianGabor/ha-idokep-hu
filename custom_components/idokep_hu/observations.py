@@ -1,4 +1,4 @@
-"""Weather observations shown on the Időkép map (Időkép.hu/idokep)."""
+"""Weather observations shown on the Időkép map (idokep.hu/idokep)."""
 
 from __future__ import annotations
 

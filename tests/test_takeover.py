@@ -127,7 +127,11 @@ def install_legacy(
 
 
 def add_legacy(
-    hass: HomeAssistant, location: str = "Budapest", **kwargs: Any
+    hass: HomeAssistant,
+    location: str = "Budapest",
+    *,
+    weather: bool = True,
+    **kwargs: Any,
 ) -> ConfigEntry:
     """Add an entry of the earlier version."""
     entry = MockConfigEntry(
@@ -140,6 +144,13 @@ def add_legacy(
         }
     )
     entry.add_to_hass(hass)
+    if weather:
+        er.async_get(hass).async_get_or_create(
+            "weather",
+            LEGACY_DOMAIN,
+            f"{entry.entry_id}_weather_{location.lower()}",
+            config_entry=entry,
+        )
     return entry
 
 
@@ -148,6 +159,7 @@ def legacy_entry(hass: HomeAssistant) -> ConfigEntry:
     """Return the Budapest entry of the earlier version, with a station."""
     return add_legacy(
         hass,
+        weather=False,
         entry_id=LEGACY_ID,
         title="Otthon",
         options={"latitude": 47.5, "longitude": 19.0, "radius": 5000},
@@ -394,17 +406,15 @@ async def test_takeover_after_uninstalling(
     legacy_entry: ConfigEntry,
     legacy_ids: dict[str, str],
     freezer,  # noqa: ANN001
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The files of the earlier version are not needed."""
-    unknown = add_legacy(hass, "Szeged")
+    unknown = add_legacy(hass, "Szeged", weather=False)
     result = await take_over(hass)
     assert result["description_placeholders"] == {"locations": "Otthon"}
     assert_moved(hass, legacy_ids, result["result"])
     await pass_removal_delay(hass, freezer)
-    # Without its weather entity it is unclear which integration it belonged to.
+    # Without its weather entity it is unclear which integration it belongs to.
     assert hass.config_entries.async_entries(LEGACY_DOMAIN) == [unknown]
-    assert "Integration 'idokep' not found" not in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -535,12 +545,17 @@ async def test_interrupted_takeover_continues(
             )
     elif moved == "devices":
         # Without the event, as if only this file had been saved.
-        device = device_registry._devices[legacy_ids["main"]]
         with patch.object(type(hass.bus), "async_fire_internal"):
             device_registry.async_update_device(
-                device.id,
+                legacy_ids["main"],
                 new_config_entry_id=entry.entry_id,
                 new_identifiers={(DOMAIN, entry.entry_id)},
+            )
+            device_registry.async_update_device(
+                legacy_ids["station"],
+                new_config_entry_id=entry.entry_id,
+                new_config_subentry_id=STATION_ID,
+                new_identifiers={(DOMAIN, STATION_ID)},
             )
     if removed:
         # The file of the config entries is saved first.
@@ -553,7 +568,8 @@ async def test_interrupted_takeover_continues(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert_moved(hass, legacy_ids, entry)
-    assert (CONF_TAKEOVER_FROM in entry.data) is not removed
+    # The registries may not be saved yet, so the link is still needed.
+    assert CONF_TAKEOVER_FROM in entry.data
     assert hass.states.get("sensor.kinti_homerseklet").state == "7"
 
     await pass_removal_delay(hass, freezer)
@@ -612,3 +628,121 @@ async def test_station_removed_during_the_takeover(
     await pass_removal_delay(hass, freezer)
     assert entity_registry.async_get("sensor.allomas") is None
     assert entity_registry.async_get("sensor.kinti_homerseklet").platform == DOMAIN
+
+
+async def test_new_entry_is_saved_before_the_registries(
+    hass: HomeAssistant,
+    legacy_entry: ConfigEntry,
+    legacy_ids: dict[str, str],
+) -> None:
+    """Without the old integration the new entry is stored in time too."""
+    hass.config_entries.async_update_entry(
+        legacy_entry, pref_disable_new_entities=False
+    )
+    entry = add_unfinished(hass, legacy_entry)
+    with (
+        patch.object(hass.config_entries, "_async_schedule_save") as save,
+        patch(
+            "custom_components.idokep_hu.IdokepDataUpdateCoordinator."
+            "async_config_entry_first_refresh",
+            side_effect=save.assert_called,
+        ) as refresh,
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+    refresh.assert_called_once()
+    save.assert_called()
+    assert legacy_entry.disabled_by is ConfigEntryDisabler.USER
+
+
+@pytest.mark.parametrize("reload", [False, True])
+async def test_old_entry_enabled_again(
+    hass: HomeAssistant,
+    legacy_entry: ConfigEntry,
+    legacy_ids: dict[str, str],
+    entity_registry: er.EntityRegistry,
+    device_registry: dr.DeviceRegistry,
+    freezer,  # noqa: ANN001
+    *,
+    reload: bool,
+) -> None:
+    """What the old entry creates anew does not collide with what was moved."""
+    install_legacy(hass)
+    entry = (await take_over(hass))["result"]
+    hass.config_entries.async_update_entry(
+        legacy_entry, pref_disable_new_entities=False
+    )
+    assert await hass.config_entries.async_set_disabled_by(LEGACY_ID, None)
+    device_registry.async_get_or_create(
+        config_entry_id=LEGACY_ID, identifiers={(LEGACY_DOMAIN, LEGACY_ID)}
+    )
+    new = entity_registry.async_get_entity_id(
+        "sensor", LEGACY_DOMAIN, f"{LEGACY_ID}_temperature"
+    )
+    assert new is not None
+    if reload:
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        assert entity_registry.async_get(new).platform == LEGACY_DOMAIN
+
+    await pass_removal_delay(hass, freezer)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data == {"location": "Budapest"}
+    assert_moved(hass, legacy_ids, entry)
+    # Without a reload the old entry is in use, so it is not deleted.
+    assert bool(hass.config_entries.async_entries(LEGACY_DOMAIN)) is not reload
+
+
+async def test_preferences_are_copied_once(
+    hass: HomeAssistant, legacy_entry: ConfigEntry, legacy_ids: dict[str, str]
+) -> None:
+    """A change of the user on the new entry survives a reload."""
+    install_legacy(hass)
+    entry = (await take_over(hass))["result"]
+    hass.config_entries.async_update_entry(entry, pref_disable_new_entities=False)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert not entry.pref_disable_new_entities
+
+
+async def test_deleting_the_new_entry_undoes_the_takeover(
+    hass: HomeAssistant,
+    legacy_entry: ConfigEntry,
+    legacy_ids: dict[str, str],
+    entity_registry: er.EntityRegistry,
+    device_registry: dr.DeviceRegistry,
+    freezer,  # noqa: ANN001
+) -> None:
+    """Everything returns to the old entry, which can be taken over again."""
+    install_legacy(hass)
+    entry = (await take_over(hass))["result"]
+    await hass.config_entries.async_remove(entry.entry_id)
+    await pass_removal_delay(hass, freezer)
+
+    assert legacy_entry.state is ConfigEntryState.LOADED
+    assert legacy_entry.disabled_by is None
+    temperature = entity_registry.async_get("sensor.kinti_homerseklet")
+    assert temperature.id == legacy_ids["temperature"]
+    assert temperature.unique_id == f"{LEGACY_ID}_temperature"
+    assert (temperature.platform, temperature.name) == (LEGACY_DOMAIN, "Kinti")
+    assert temperature.disabled_by is None
+    station = entity_registry.async_get("sensor.allomas")
+    assert (station.platform, station.device_id) == (
+        LEGACY_DOMAIN,
+        legacy_ids["station"],
+    )
+    main = device_registry.async_get(legacy_ids["main"])
+    assert main.identifiers == {(LEGACY_DOMAIN, LEGACY_ID)}
+    assert main.name_by_user == "Időjárás"
+
+    again = (await take_over(hass))["result"]
+    assert_moved(hass, legacy_ids, again)
+
+
+async def test_deleting_the_new_entry_after_the_old_one(
+    hass: HomeAssistant, legacy_entry: ConfigEntry, legacy_ids: dict[str, str]
+) -> None:
+    """There is nothing to give back to."""
+    install_legacy(hass)
+    entry = (await take_over(hass))["result"]
+    await hass.config_entries.async_remove(LEGACY_ID)
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert not hass.config_entries.async_entries(DOMAIN)

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Időkép",
-        "description": "A korábbi Időkép integráció helyszíneit is megtaláltam ebben a Home Assistantban.",
+        "description": "Ebben a Home Assistantban megvannak a korábbi Időkép integráció helyszínei is.",
         "menu_options": {
           "takeover": "A korábbi helyszínek átvétele",
           "location": "Új helyszín hozzáadása"

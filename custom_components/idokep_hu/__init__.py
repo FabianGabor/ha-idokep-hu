@@ -19,7 +19,7 @@ from .data import IdokepData
 from .entity import weather_unique_id
 from .observations import async_get_observation_coordinator
 from .stations import async_reload_on_station_change, create_station_coordinators
-from .takeover import async_take_over
+from .takeover import async_take_over, async_undo_takeover
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -69,8 +69,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> None:
-    """Clean up repair issues when an entry is removed."""
+    """Clean up when an entry is removed."""
     ir.async_delete_issue(hass, DOMAIN, location_issue_id(entry.entry_id))
+    await async_undo_takeover(hass, entry)
 
 
 def _async_migrate_weather_unique_id(

@@ -11,7 +11,7 @@ HACS custom integration (`domain: idokep_hu`) that scrapes public weather pages 
 - `camera.py`, `radar.py`: nationwide radar image and video, downloaded on demand (at most every 5 min) and shared by all entries; the video is decoded with the `ffmpeg` integration's binary.
 - `observations.py`, `geo_location.py`: observations of the Időkép map, polled every 5 min by one coordinator shared by all entries; each entry shows those in its own area (options flow, default 80 km around the home).
 - `stations.py`: private weather stations, each a config subentry (`{"user": ...}` and an optional `priority`, unique ID = station ID) with its own coordinator, polled every 10 min. Entity unique IDs are `{subentry_id}_{description.key}`. The `measured_*` sensors of the location use the first station with a fresh value.
-- `config_flow.py`: user + reconfigure steps and the subentry flow for stations; validates by fetching and parsing the current page. Schemas use `probatio`, not `voluptuous`.
+- `config_flow.py`: `user` (a menu if there is something to take over), `location`, `takeover`, `import` (its further locations) and `reconfigure` steps, and the subentry flow for stations; validates by fetching and parsing the current page. Schemas use `probatio`, not `voluptuous`.
 - `data.py`: `type IdokepConfigEntry = ConfigEntry[IdokepData]`; use `entry.runtime_data`, never `hass.data[DOMAIN]`.
 - `takeover.py`: moves the entries of the earlier version (domain `idokep`, [HA-Idokep](https://github.com/FabianGabor/HA-Idokep)) with their devices and entities. Offered by the `user` step of the config flow, done at the start of `async_setup_entry`.
 - `diagnostics.py`: explicit allowlist. Never add the location, URLs or raw HTML.

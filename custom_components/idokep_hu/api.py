@@ -1,4 +1,4 @@
-"""Async HTTP client for Időkép.hu (no Home Assistant imports)."""
+"""Async HTTP client for idokep.hu (no Home Assistant imports)."""
 
 from __future__ import annotations
 
