@@ -250,7 +250,7 @@ A figyelmeztetésekről és az automatizálási példákról bővebben a [WEATHE
 
 ## Kártyák
 
-A képeken látható irányítópult-kártyák külön telepíthetők a HACS-ból: [Időkép kártyák](https://github.com/FabianGabor/ha-idokep-hu-cards). A telepítésük és a beállításuk ott olvasható.
+A képeken látható irányítópult-kártyák külön telepíthetők a HACS-ból: [Skyscape Weather Cards](https://github.com/FabianGabor/ha-skyscape-cards). A telepítésük és a beállításuk ott olvasható.
 
 A radarhoz és az észlelések térképéhez a Home Assistant saját **Kép entitás** és **Térkép** kártyáját használd, ezek is grafikusan szerkeszthetők. A beállításuk a [Radar](#radar-kamera) és az [Észlelések](#észlelések-térkép) résznél található.
 
@@ -372,10 +372,10 @@ logger:
 A korábbi [HA-Idokep](https://github.com/FabianGabor/HA-Idokep) integráció azonosítója `idokep` volt, ezé `idokep_hu`. A kettő egymás mellé telepíthető, és az új átveszi a régi helyszíneit.
 
 1. Készíts biztonsági mentést a Home Assistantról.
-2. Ha a korábbi integráció Időkép kártyáit használod, telepítsd a különálló [Időkép kártyákat](https://github.com/FabianGabor/ha-idokep-hu-cards).
+2. Ha a korábbi integráció Időkép kártyáit használod, telepítsd a különálló [Skyscape Weather Cards](https://github.com/FabianGabor/ha-skyscape-cards) csomagot. A régi típusú kártyáid azzal is működnek, az irányítópultokat nem kell átírnod.
 3. Telepítsd ezt az integrációt a régi mellé, és indítsd újra a Home Assistantot. A régit még ne távolítsd el.
 4. A **Beállítások > Eszközök és szolgáltatások** oldalon kattints a **+ Integráció hozzáadása** gombra, keresd meg az „Időkép” integrációt, és válaszd **A korábbi helyszínek átvétele** lehetőséget. Ha a listában két „Időkép” is van, és ez a lehetőség nem jelenik meg, a másikat válaszd.
-5. Kb. 5 perc múlva az integráció törli a régi bejegyzéseket. Ezután távolítsd el a régi integrációt a HACS-ból, és indítsd újra a Home Assistantot. Az Időkép kártyák csak ezután jelenítik meg az átvett helyszíneket.
+5. Kb. 5 perc múlva az integráció törli a régi bejegyzéseket. Ezután távolítsd el a régi integrációt a HACS-ból, és indítsd újra a Home Assistantot. A régi, `custom:idokep-…-card` típusú kártyák csak ezután jelenítik meg az átvett helyszíneket.
 
 **Átkerül:** minden engedélyezett helyszín a beállításaival és az időjárás-állomásaival, valamint az eszközök és az entitások a saját neveddel, ikonoddal, helyiségeddel és címkéiddel együtt. Az entitás- és eszközazonosítók nem változnak, ezért az előzmények, az irányítópultok és az automatizálások megmaradnak. A térképkártyán használt forrás neve (például `idokep_budapest`) is ugyanaz.
 
