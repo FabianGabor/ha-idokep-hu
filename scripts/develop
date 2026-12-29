@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+# Create config dir if not present
+if [[ ! -d "${PWD}/config" ]]; then
+    mkdir -p "${PWD}/config"
+    uv run --locked hass --config "${PWD}/config" --script ensure_config
+fi
+
+# Make the custom integrations available to the local Home Assistant instance.
+export PYTHONPATH="${PYTHONPATH}:${PWD}/custom_components"
+
+# Start Home Assistant
+exec uv run --locked hass --config "${PWD}/config" --debug
