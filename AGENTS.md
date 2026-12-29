@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Időkép weather integration for Home Assistant (HACS custom integration, domain `idokep_hu`). It scrapes idokep.hu HTML for Hungarian locations.
+Időkép weather integration for Home Assistant (HACS custom integration, domain `idokep_hu`). It reads the JSON API of Időkép's Android app for Hungarian locations.
 
 - Full instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md). Scoped rules: [.github/instructions/](.github/instructions/). Decisions and quirks: [.github/project-memory.md](.github/project-memory.md).
 - Setup: install uv and run `uv sync --locked` (Python 3.14.2 or newer in the 3.14 series; Linux, macOS, WSL or the devcontainer).

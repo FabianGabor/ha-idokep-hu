@@ -21,15 +21,15 @@ CONF_USER = "user"
 # Position of the station (from 1) when several measure the same value.
 CONF_PRIORITY = "priority"
 
-# The current conditions page is polled every cycle; forecasts change less often.
+# The current weather and the alerts are polled every cycle, the forecast less often.
 UPDATE_INTERVAL = timedelta(minutes=15)
 # The map data changes all the time and may be cached for 5 minutes.
 OBSERVATION_UPDATE_INTERVAL = timedelta(minutes=5)
-# Alerts can be raised at any time, so they are as fresh as the current conditions.
-ALERTS_REFRESH_INTERVAL = UPDATE_INTERVAL
 STATION_UPDATE_INTERVAL = timedelta(minutes=10)
-HOURLY_REFRESH_INTERVAL = timedelta(minutes=30)
-DAILY_REFRESH_INTERVAL = timedelta(minutes=60)
+FORECAST_REFRESH_INTERVAL = timedelta(minutes=30)
+# Older forecasts are dropped rather than shown.
+HOURLY_MAX_AGE = timedelta(hours=1)
+DAILY_MAX_AGE = timedelta(hours=26)
 
 # The radar is only downloaded while it is viewed; Időkép renews it every 5 minutes.
 RADAR_IMAGE_URL = "https://www.idokep.hu/radar/radar0.jpg"

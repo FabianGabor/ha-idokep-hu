@@ -12,8 +12,6 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/FabianGabor/ha-idokep-hu/issues",
-  "requirements": [
-    "selectolax==1.0.2"
-  ],
+  "requirements": [],
   "version": "2026.12.0"
 }

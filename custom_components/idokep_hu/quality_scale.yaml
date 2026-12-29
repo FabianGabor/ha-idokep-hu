@@ -16,11 +16,8 @@ rules:
   dependency-transparency:
     status: done
     comment: >
-      The manifest pins selectolax, an MIT-licensed parser with an Apache-2.0
-      backend and no runtime dependencies. The tagged release builds and
-      publishes from public CI; PyPI verifies its release provenance.
-      See https://github.com/rushter/selectolax/releases/tag/v1.0.2
-      and https://pypi.org/project/selectolax/1.0.2/#security.
+      No runtime requirements. An upstream Core submission needs the API client
+      (api.py, parser.py, models.py) as a library on PyPI.
   docs-actions:
     status: exempt
     comment: The integration registers no service actions.
@@ -54,7 +51,7 @@ rules:
   parallel-updates: done
   reauthentication-flow:
     status: exempt
-    comment: Időkép is a public website; no credentials are used.
+    comment: The API of Időkép needs no login; no credentials are used.
   test-coverage: done
 
   # Gold
@@ -95,8 +92,12 @@ rules:
       a weather station together with its subentry.
 
   # Platinum
-  async-dependency: done
+  async-dependency:
+    status: done
+    comment: The built-in API client is asynchronous; there is no other dependency.
   inject-websession: done
   strict-typing:
-    status: todo
-    comment: Strict mypy passes, but the internal weather payloads still use Any.
+    status: done
+    comment: >
+      Strict mypy passes, and the payloads are typed (models.py). In Core the library
+      must be PEP 561 compliant too.

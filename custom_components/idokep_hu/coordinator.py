@@ -5,37 +5,36 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import math
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .api import (
-    API_PAGES,
     IdokepApiClientCommunicationError,
     IdokepApiClientError,
     IdokepApiClientRateLimitError,
     Page,
 )
 from .const import (
-    ALERTS_REFRESH_INTERVAL,
     CONF_LOCATION,
-    DAILY_REFRESH_INTERVAL,
+    DAILY_MAX_AGE,
     DOMAIN,
-    HOURLY_REFRESH_INTERVAL,
+    FORECAST_REFRESH_INTERVAL,
+    HOURLY_MAX_AGE,
     LOGGER,
     UPDATE_INTERVAL,
 )
+from .models import WeatherData
 from .parser import (
     BUDAPEST_TZ,
+    IdokepLocationNotFoundError,
     IdokepParseError,
     location_matches,
-    parse_alert_levels,
     parse_current,
-    parse_daily,
-    parse_hourly,
-    parse_wind_speeds,
+    parse_forecast,
+    resolved_location,
 )
 
 try:  # Added in Home Assistant 2026.12
@@ -52,26 +51,8 @@ if TYPE_CHECKING:
 
     from .api import IdokepApiClient
     from .data import IdokepConfigEntry
+    from .models import CurrentWeather, DailyWarning, Forecast, SunTimes
 
-_PARSERS: dict[Page, Callable[[str, dt.datetime | None], dict[str, Any]]] = {
-    Page.CURRENT: parse_current,
-    Page.HOURLY: parse_hourly,
-    Page.DAILY: parse_daily,
-    Page.ALERTS: parse_alert_levels,
-    Page.WIND: parse_wind_speeds,
-}
-_REFRESH_INTERVALS: dict[Page, dt.timedelta] = {
-    Page.HOURLY: HOURLY_REFRESH_INTERVAL,
-    Page.DAILY: DAILY_REFRESH_INTERVAL,
-    Page.ALERTS: ALERTS_REFRESH_INTERVAL,
-    Page.WIND: HOURLY_REFRESH_INTERVAL,
-}
-_MAX_SECTION_AGE: dict[Page, dt.timedelta] = {
-    Page.HOURLY: dt.timedelta(hours=1),
-    Page.DAILY: dt.timedelta(hours=26),
-    Page.ALERTS: dt.timedelta(hours=1),
-    Page.WIND: dt.timedelta(hours=1),
-}
 # The time between two cycles can be slightly shorter than the update interval.
 _INTERVAL_TOLERANCE = dt.timedelta(minutes=1)
 _MAX_RETRY_AFTER = dt.timedelta(days=7)
@@ -84,19 +65,24 @@ def _bounded_retry_after(value: float | None) -> float | None:
     return min(max(value, 0.0), _MAX_RETRY_AFTER.total_seconds())
 
 
+def _is_fresh(
+    fetched_at: dt.datetime | None, max_age: dt.timedelta, now: dt.datetime
+) -> bool:
+    return fetched_at is not None and now - fetched_at <= max_age
+
+
 def location_issue_id(entry_id: str) -> str:
     """Return the repair issue id for a location Időkép does not know."""
     return f"location_not_found_{entry_id}"
 
 
-class IdokepDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
     """
-    Fetch all Időkép pages for one location.
+    Fetch the weather of one location from the API.
 
-    The current conditions page is required and fetched every cycle. The hourly
-    (with alerts) and daily forecast pages and the API's alert levels and wind
-    speeds are optional: they have their own cadence and keep their previous data
-    if a refresh fails.
+    The current weather (with the alerts) is required and fetched every cycle. The
+    forecast is optional: it has its own cadence and keeps its previous data for a
+    while if a refresh fails.
     """
 
     config_entry: IdokepConfigEntry
@@ -117,90 +103,82 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             always_update=False,
         )
         self.client = client
-        self.sections: dict[Page, dict[str, Any]] = {}
-        self.section_fetched_at: dict[Page, dt.datetime] = {}
-        self.section_retry_after: dict[Page, dt.datetime] = {}
-        self.failed_sections: set[Page] = set()
+        self.forecast: Forecast | None = None
+        self.forecast_fetched_at: dt.datetime | None = None
+        # When the parts of the forecast were last present in a response.
+        self.hourly_fetched_at: dt.datetime | None = None
+        self.daily_fetched_at: dt.datetime | None = None
+        self.forecast_retry_after: dt.datetime | None = None
+        self.forecast_failed = False
         self.parse_failures = 0
-        self._last_warnings: list[dict[str, Any]] = []
+        self._location_error: IdokepLocationNotFoundError | None = None
+        self._alerts_missing = False
+        self._last_warnings: list[DailyWarning] = []
         self._last_warnings_from: str | None = None
-        self._last_precipitation: tuple[dt.date, float | None] | None = None
+        self._last_sun_times: tuple[str, SunTimes] | None = None
 
     @property
     def location(self) -> str:
         """Return the configured location."""
         return str(self.config_entry.data[CONF_LOCATION])
 
-    def _due_sections(self, now: dt.datetime) -> list[Page]:
-        return [
-            page
-            for page, interval in _REFRESH_INTERVALS.items()
-            if not (
-                page in self.section_retry_after
-                and now < self.section_retry_after[page]
-            )
-            and (
-                page not in self.sections
-                or page in self.failed_sections
-                or now - self.section_fetched_at[page] >= interval - _INTERVAL_TOLERANCE
-            )
-        ]
-
-    def is_section_fresh(self, page: Page, now: dt.datetime | None = None) -> bool:
-        """Return whether a cached forecast section is recent enough to use."""
-        fetched_at = self.section_fetched_at.get(page)
-        max_age = _MAX_SECTION_AGE.get(page)
-        if fetched_at is None or max_age is None:
+    def _forecast_is_due(self, now: dt.datetime) -> bool:
+        if self.forecast_retry_after is not None and now < self.forecast_retry_after:
             return False
-        return (now or dt_util.utcnow()) - fetched_at <= max_age
+        return (
+            self.forecast_failed
+            or self._location_error is not None
+            or self.forecast_fetched_at is None
+            or now - self.forecast_fetched_at
+            >= FORECAST_REFRESH_INTERVAL - _INTERVAL_TOLERANCE
+        )
 
-    async def _async_fetch_parse(
-        self, page: Page, now: dt.datetime, location: str | None = None
-    ) -> dict[str, Any]:
-        content = await self.client.async_get_page(page, location)
+    async def _async_fetch[T](self, page: Page, parse: Callable[[str], T]) -> T:
+        content = await self.client.async_get_page(page)
         try:
-            return await self.hass.async_add_executor_job(_PARSERS[page], content, now)
+            return await self.hass.async_add_executor_job(parse, content)
         except IdokepParseError:
             raise
         except Exception as err:
-            # Unexpected markup makes the parser fail in unforeseen ways.
-            msg = f"Unexpected {page} page content: {err!r}"
+            # Unexpected content makes the parser fail in unforeseen ways.
+            msg = f"Unexpected {page} content: {err!r}"
             raise IdokepParseError(msg) from err
 
-    async def _async_fetch_pages(
-        self, pages: list[Page], now: dt.datetime, location: str | None = None
-    ) -> dict[Page, dict[str, Any] | BaseException]:
-        results = await asyncio.gather(
-            *(self._async_fetch_parse(page, now, location) for page in pages),
+    async def _async_fetch_forecast(self) -> Forecast:
+        forecast = await self._async_fetch(Page.FORECAST, parse_forecast)
+        city = forecast["location_name"]
+        if not location_matches(self.location, resolved_location(self.location, city)):
+            msg = f"Időkép returned {city} instead of {self.location}"
+            raise IdokepLocationNotFoundError(msg)
+        return forecast
+
+    async def _async_update_data(self) -> WeatherData:
+        """Fetch what is due and merge it."""
+        now = dt_util.utcnow()
+        due = self._forecast_is_due(now)
+        current, forecast = await asyncio.gather(
+            self._async_fetch(Page.CURRENT, parse_current),
+            self._async_fetch_forecast() if due else asyncio.sleep(0),
             return_exceptions=True,
         )
-        return dict(zip(pages, results, strict=True))
-
-    async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch and merge all due pages."""
-        now = dt_util.utcnow()
-        due = self._due_sections(now)
-        outcome = await self._async_fetch_pages(
-            [Page.CURRENT, *(page for page in due if page not in API_PAGES)], now
-        )
-
-        current = outcome.pop(Page.CURRENT)
+        if isinstance(forecast, IdokepLocationNotFoundError):
+            self._location_error = forecast
+        elif forecast is not None:
+            # Before anything is raised, so that a Retry-After is not forgotten.
+            self._store_forecast(forecast, now)
         if isinstance(current, BaseException):
-            self._raise_current_failure(current)
+            self._raise_failure(current)
+        if self._location_error is not None:
+            # The current weather has no name to check, so it may be wrong as well,
+            # until a forecast proves the location.
+            self._raise_failure(self._location_error)
         self.parse_failures = 0
-        location = current["location_name"]
-        self._check_location(location)
-        # The API rejects names in another spelling, which the website accepts.
-        outcome |= await self._async_fetch_pages(
-            [page for page in due if page in API_PAGES], now, location
+        ir.async_delete_issue(
+            self.hass, DOMAIN, location_issue_id(self.config_entry.entry_id)
         )
-
-        for page, result in outcome.items():
-            self._store_section(page, result, now)
-
         return self._merge(current, now)
 
-    def _raise_current_failure(self, err: BaseException) -> NoReturn:
+    def _raise_failure(self, err: BaseException) -> NoReturn:
         placeholders = {"location": self.location}
         if isinstance(err, IdokepApiClientRateLimitError):
             raise UpdateFailed(
@@ -215,6 +193,21 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="cannot_connect",
                 translation_placeholders={**placeholders, "error": str(err)},
             ) from err
+        if isinstance(err, IdokepLocationNotFoundError):
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                location_issue_id(self.config_entry.entry_id),
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key="location_not_found",
+                translation_placeholders=placeholders,
+            )
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="wrong_location",
+                translation_placeholders=placeholders,
+            ) from err
         if isinstance(err, IdokepParseError):
             self.parse_failures += 1
             raise UpdateFailed(
@@ -224,63 +217,64 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ) from err
         raise err
 
-    def _check_location(self, resolved: str) -> None:
-        issue_id = location_issue_id(self.config_entry.entry_id)
-        if location_matches(self.location, resolved):
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-            return
-        placeholders = {"location": self.location, "resolved": resolved}
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            issue_id,
-            is_fixable=False,
-            severity=ir.IssueSeverity.ERROR,
-            translation_key="location_not_found",
-            translation_placeholders=placeholders,
-        )
-        raise UpdateFailed(
-            translation_domain=DOMAIN,
-            translation_key="wrong_location",
-            translation_placeholders=placeholders,
-        )
-
-    def _store_section(
-        self, page: Page, result: dict[str, Any] | BaseException, now: dt.datetime
+    def _store_forecast(
+        self, result: Forecast | BaseException, now: dt.datetime
     ) -> None:
-        if isinstance(result, dict):
-            self.sections[page] = result
-            self.section_fetched_at[page] = now
-            self.section_retry_after.pop(page, None)
-            if page in self.failed_sections:
-                self.failed_sections.discard(page)
-                LOGGER.info("Időkép %s page for %s is back", page, self.location)
+        if not isinstance(result, BaseException):
+            self._location_error = None
+            missing = self._store_parts(result, now)
+            self.forecast_fetched_at = now
+            self.forecast_retry_after = None
+            if missing:
+                self._log_forecast_failure(f"no {missing} in the response")
+            elif self.forecast_failed:
+                self.forecast_failed = False
+                LOGGER.info("The Időkép forecast for %s is back", self.location)
             return
         if not isinstance(result, IdokepApiClientError | IdokepParseError):
             raise result
         if isinstance(result, IdokepApiClientRateLimitError):
             delay = _bounded_retry_after(result.retry_after)
-            self.section_retry_after[page] = now + dt.timedelta(
-                seconds=(
-                    delay
-                    if delay is not None
-                    else _REFRESH_INTERVALS[page].total_seconds()
-                )
+            self.forecast_retry_after = now + (
+                FORECAST_REFRESH_INTERVAL
+                if delay is None
+                else dt.timedelta(seconds=delay)
             )
-        if page not in self.failed_sections:
-            self.failed_sections.add(page)
+        self._log_forecast_failure(result)
+
+    def _store_parts(self, new: Forecast, now: dt.datetime) -> str | None:
+        """Store the forecast with the old one of a missing part; return its name."""
+        missing = None
+        if new["hourly_forecast"]:
+            self.hourly_fetched_at = now
+        else:
+            missing = "hours"
+            if self.forecast is not None:
+                new["hourly_forecast"] = self.forecast["hourly_forecast"]
+        if new["daily_forecast"]:
+            self.daily_fetched_at = now
+        else:
+            missing = "days"
+            if self.forecast is not None:
+                new["daily_forecast"] = self.forecast["daily_forecast"]
+                new["daily_warnings"] = self.forecast["daily_warnings"]
+                new["sun_times"] = self.forecast["sun_times"]
+        self.forecast = new
+        return missing
+
+    def _log_forecast_failure(self, reason: BaseException | str) -> None:
+        if not self.forecast_failed:
+            self.forecast_failed = True
             LOGGER.warning(
-                "Could not update the Időkép %s page for %s, keeping previous data: %s",
-                page,
+                "Could not update the Időkép forecast for %s, keeping previous data: "
+                "%s",
                 self.location,
-                result,
+                reason,
             )
 
-    def _keep_todays_warnings(self, data: dict[str, Any], now: dt.datetime) -> None:
+    def _keep_todays_warnings(self, data: WeatherData, today: str) -> None:
         """Carry today's warnings over once Időkép drops today in the evening."""
-        if (first_day := data.get("daily_warnings_from")) is None:
-            return
-        today = now.astimezone(BUDAPEST_TZ).date().isoformat()
+        first_day = data["daily_warnings_from"]
         known_from = self._last_warnings_from
         if first_day > today and known_from is not None and known_from <= today:
             data["daily_warnings"] = [
@@ -291,52 +285,52 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_warnings = data["daily_warnings"]
         self._last_warnings_from = data["daily_warnings_from"]
 
-    def _keep_todays_precipitation(
-        self, data: dict[str, Any], now: dt.datetime
-    ) -> None:
-        """Carry today's amount over once Időkép drops today in the evening."""
-        today = now.astimezone(BUDAPEST_TZ).date()
-        if "precipitation" in data:
-            self._last_precipitation = (today, data["precipitation"])
-        elif self._last_precipitation and self._last_precipitation[0] == today:
-            data["precipitation"] = self._last_precipitation[1]
+    def _todays_sun_times(self, forecast: Forecast, today: str) -> SunTimes | None:
+        """Return sunrise and sunset, also after Időkép dropped today."""
+        if (times := forecast["sun_times"].get(today)) is not None:
+            self._last_sun_times = (today, times)
+            return times
+        if self._last_sun_times is not None and self._last_sun_times[0] == today:
+            return self._last_sun_times[1]
+        return None
 
-    def _wind_speed(self, hour: str, now: dt.datetime) -> int | None:
-        """Return the wind speed of the API for an hour of the website."""
-        if not self.is_section_fresh(Page.WIND, now):
-            return None
-        speeds: dict[int, int] = self.sections[Page.WIND]["wind_speeds"]
-        return speeds.get(int(dt.datetime.fromisoformat(hour).timestamp()))
+    def _log_missing_alerts(self, *, missing: bool) -> None:
+        if missing and not self._alerts_missing:
+            LOGGER.warning("The alerts of Időkép for %s are missing", self.location)
+        elif self._alerts_missing and not missing:
+            LOGGER.info("The alerts of Időkép for %s are back", self.location)
+        self._alerts_missing = missing
 
-    def _merge(self, current: dict[str, Any], now: dt.datetime) -> dict[str, Any]:
-        data = dict(current)
-        self._keep_todays_warnings(data, now)
-        self._keep_todays_precipitation(data, now)
-        if hourly := self.sections.get(Page.HOURLY):
-            cutoff = now - _MAX_SECTION_AGE[Page.HOURLY]
-            if not self.is_section_fresh(Page.HOURLY, now):
-                hourly = {}
-        if hourly:
-            data["alerts"] = hourly["alerts"]
-            data["alerts_by_level"] = hourly["alerts_by_level"]
+    def _merge(self, current: CurrentWeather, now: dt.datetime) -> WeatherData:
+        data: WeatherData = {
+            "temperature": current["temperature"],
+            "condition": current["condition"],
+            "condition_hu": current["condition_hu"],
+        }
+        self._log_missing_alerts(missing=current["alerts"] is None)
+        if current["alerts"] is not None:
+            data["alerts"] = current["alerts"]
+        if (forecast := self.forecast) is None:
+            return data
+        if _is_fresh(self.forecast_fetched_at, HOURLY_MAX_AGE, now):
+            data["short_forecast"] = forecast["short_forecast"]
+        if _is_fresh(self.hourly_fetched_at, HOURLY_MAX_AGE, now):
+            cutoff = now - dt.timedelta(hours=1)
             data["hourly_forecast"] = [
-                {**item, "wind_speed": self._wind_speed(item["datetime"], now)}
-                for item in hourly["hourly_forecast"]
+                item
+                for item in forecast["hourly_forecast"]
                 if dt.datetime.fromisoformat(item["datetime"]) > cutoff
             ]
-        if (daily := self.sections.get(Page.DAILY)) and self.is_section_fresh(
-            Page.DAILY, now
-        ):
+        if _is_fresh(self.daily_fetched_at, DAILY_MAX_AGE, now):
             today = now.astimezone(BUDAPEST_TZ).date().isoformat()
+            if times := self._todays_sun_times(forecast, today):
+                data["sunrise"] = times["sunrise"]
+                data["sunset"] = times["sunset"]
+            daily = forecast["daily_forecast"]
             data["daily_forecast"] = [
-                item for item in daily["daily_forecast"] if item["datetime"] >= today
+                item for item in daily if item["datetime"] >= today
             ]
-        # After midnight the level of "today" would be yesterday's.
-        if (
-            (alerts := self.sections.get(Page.ALERTS))
-            and self.is_section_fresh(Page.ALERTS, now)
-            and self.section_fetched_at[Page.ALERTS].astimezone(BUDAPEST_TZ).date()
-            == now.astimezone(BUDAPEST_TZ).date()
-        ):
-            data["alert_levels"] = alerts["alert_levels"]
+            data["daily_warnings"] = forecast["daily_warnings"]
+            data["daily_warnings_from"] = daily[0]["datetime"]
+            self._keep_todays_warnings(data, today)
         return data
