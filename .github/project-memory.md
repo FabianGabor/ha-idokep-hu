@@ -55,6 +55,7 @@ Living notes for AI assistants and contributors. **Copilot:** when you verify so
 
 Pull request and issue numbers before 2026-12-28 belong to HA-Idokep.
 
+- 2026-12-29: Of the `measured_*` sensors only the temperature is still called "Mért" (maintainer request): only there does the location have another value of its own. Keys, unique IDs and existing entity IDs are unchanged.
 - 2026-12-29: The map and the radar are read through aioidokep; `website.py` is gone. Phenomena are typed by the icon, not by words in the text.
 - 2026-12-29: One rule for `Retry-After` (`retry.py`). HA schedules the next refresh exactly after `retry_after`, so 0 caused a continuous loop of requests. During the setup of an entry HA ignores `retry_after` and retries at its own growing intervals.
 - 2026-12-29: All weather data from the API; no HTML parsing and no `selectolax` any more.
