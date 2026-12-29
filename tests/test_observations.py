@@ -121,6 +121,8 @@ async def test_outage_at_startup(
     """The rest of the integration works without the map data."""
     observations.side_effect = IdokepRateLimitError(60)
     await setup()
+    exception = async_get_observation_coordinator(hass).last_exception
+    assert exception.translation_key == "map_rate_limited"
     assert hass.states.async_entity_ids("geo_location") == []
     assert hass.states.get("weather.idokep_budapest").state == "cloudy"
 

@@ -8,9 +8,7 @@ from urllib.parse import unquote
 from aioidokep import (
     MAX_MEASUREMENT_AGE,
     IdokepClient,
-    IdokepConnectionError,
-    IdokepParseError,
-    IdokepRateLimitError,
+    IdokepError,
     StationData,
 )
 from homeassistant.config_entries import (
@@ -34,7 +32,7 @@ from .const import (
     STATION_UPDATE_INTERVAL,
     SUBENTRY_STATION,
 )
-from .retry import retry_after
+from .errors import update_failed
 from .website import station_page_url
 
 if TYPE_CHECKING:
@@ -140,13 +138,17 @@ class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
             station = await async_fetch_station(
                 self.hass, self.subentry.data[CONF_USER]
             )
-        except IdokepRateLimitError as err:
-            raise UpdateFailed(str(err), retry_after=retry_after(err)) from err
-        except (IdokepConnectionError, IdokepParseError) as err:
-            raise UpdateFailed(str(err)) from err
+        except IdokepError as err:
+            raise update_failed(err, self.subentry.title) from err
         if station["station_id"] != self.subentry.unique_id:
-            msg = f"Időkép returned another station ({station['station_id']})"
-            raise UpdateFailed(msg)
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="another_station",
+                translation_placeholders={
+                    "location": self.subentry.title,
+                    "station_id": station["station_id"],
+                },
+            )
         return station
 
 

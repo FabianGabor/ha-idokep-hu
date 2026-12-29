@@ -46,7 +46,7 @@ Living notes for AI assistants and contributors. **Copilot:** when you verify so
 - HACS beta testing: HACS 2 shows pre-releases only when the repository's „Pre-release” switch (diagnostic, disabled by default) is on. Installing a **branch** stores a commit hash as the installed version; HACS can't compare it with the latest tag and offers the stable release as an "update". Install the beta release tag instead. (Verified in HACS source and confirmed on 2026-12-19: HACS showed installed version `feature/idokep-robustness` and offered a release as an update. HACS also caches the release list, so a new pre-release appears only after its next refresh or a manual „Update information”.)
 - The first visit of a new browser profile reloads the Home Assistant page once, when its service worker takes over. Block service workers in Playwright, otherwise dialogs seem to vanish.
 - Hassfest fails on URLs inside translation strings.
-- `UpdateFailedUnreachable` exists only from HA 2026.12; `coordinator.py` falls back to `UpdateFailed`.
+- `UpdateFailedUnreachable` exists only from HA 2026.12; `errors.py` falls back to `UpdateFailed`.
 - `voluptuous` schemas break mypy with `add_suggested_values_to_schema` on HA ≥ 2026.10; use `probatio`.
 - A user-reported HA vs. idokep.hu value mismatch (2026-12-19) was not reproducible: parsers matched the live site; a stale cached forecast was the likely cause.
 

@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, NoReturn
 
 from aioidokep import (
     BUDAPEST_TZ,
-    IdokepConnectionError,
     IdokepError,
     IdokepLocationNotFoundError,
     IdokepParseError,
@@ -17,7 +16,7 @@ from aioidokep import (
     resolved_location,
 )
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -29,15 +28,9 @@ from .const import (
     LOGGER,
     UPDATE_INTERVAL,
 )
+from .errors import update_failed
 from .models import WeatherData
-from .retry import retry_after, retry_delay
-
-try:  # Added in Home Assistant 2026.12
-    from homeassistant.helpers.update_coordinator import (  # type: ignore[attr-defined]
-        UpdateFailedUnreachable,
-    )
-except ImportError:  # pragma: no cover - depends on the installed HA version
-    UpdateFailedUnreachable = UpdateFailed
+from .retry import retry_delay
 
 if TYPE_CHECKING:
     from aioidokep import (
@@ -158,20 +151,8 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         return self._merge(current, now)
 
     def _raise_failure(self, err: BaseException) -> NoReturn:
-        placeholders = {"location": self.location}
-        if isinstance(err, IdokepRateLimitError):
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="rate_limited",
-                translation_placeholders=placeholders,
-                retry_after=retry_after(err),
-            ) from err
-        if isinstance(err, IdokepConnectionError):
-            raise UpdateFailedUnreachable(
-                translation_domain=DOMAIN,
-                translation_key="cannot_connect",
-                translation_placeholders={**placeholders, "error": str(err)},
-            ) from err
+        if not isinstance(err, IdokepError):
+            raise err
         if isinstance(err, IdokepLocationNotFoundError):
             ir.async_create_issue(
                 self.hass,
@@ -180,21 +161,11 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
                 is_fixable=False,
                 severity=ir.IssueSeverity.ERROR,
                 translation_key="location_not_found",
-                translation_placeholders=placeholders,
+                translation_placeholders={"location": self.location},
             )
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="wrong_location",
-                translation_placeholders=placeholders,
-            ) from err
-        if isinstance(err, IdokepParseError):
+        elif isinstance(err, IdokepParseError):
             self.parse_failures += 1
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="parse_error",
-                translation_placeholders=placeholders,
-            ) from err
-        raise err
+        raise update_failed(err, self.location) from err
 
     def _store_forecast(
         self, result: Forecast | BaseException, now: dt.datetime
