@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,9 +15,14 @@ from aioidokep import (
     IdokepRateLimitError,
 )
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.idokep_hu.const import (
     DAILY_MAX_AGE,
@@ -409,3 +416,128 @@ async def test_district_is_named_budapest_by_the_api(
     )
     entry = await setup_integration()
     assert entry.runtime_data.coordinator.data["daily_forecast"]
+
+
+def _evening_forecast() -> str:
+    """Return the forecast without today, as Időkép sends it in the evening."""
+    content = load_fixture("forecast_budapest.json")
+    return change(content, next_days=json.loads(content)["next_days"][1:])
+
+
+async def _write_storage(hass: HomeAssistant) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + dt.timedelta(seconds=2))
+    await hass.async_block_till_done()
+
+
+async def test_today_survives_an_evening_restart(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    config_entry: MockConfigEntry,
+    pages: dict[Page, str | Exception],
+    hass_storage: dict[str, Any],
+) -> None:
+    """The sun times and phenomena of today are restored, only for that day."""
+    await setup_integration()
+    await _write_storage(hass)
+    before = config_entry.runtime_data.coordinator.data
+    assert before["sunrise"] is not None
+    assert hass_storage[f"{DOMAIN}.today.{ENTRY_ID}"]["data"]["day"] == "2026-12-18"
+
+    pages[Page.FORECAST] = _evening_forecast()
+    assert await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done()
+
+    after = config_entry.runtime_data.coordinator.data
+    assert after["sunrise"] == before["sunrise"]
+    assert after["sunset"] == before["sunset"]
+    assert after["daily_warnings_from"] == "2026-12-18"
+    today = [w for w in before["daily_warnings"] if w["date"] == "2026-12-18"]
+    assert today
+    assert [w for w in after["daily_warnings"] if w["date"] == "2026-12-18"] == today
+
+
+async def test_today_of_another_day_is_ignored(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    config_entry: MockConfigEntry,
+    pages: dict[Page, str | Exception],
+    hass_storage: dict[str, Any],
+) -> None:
+    """What was stored on an earlier day is not shown as today."""
+    key = f"{DOMAIN}.today.{ENTRY_ID}"
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {
+            "location": "Budapest",
+            "day": "2026-12-17",
+            "sun_times": {"sunrise": "2026-12-17T07:00:00+01:00", "sunset": None},
+            "warnings": [{"date": "2026-12-18", "type": "fog", "description": "Old"}],
+        },
+    }
+    pages[Page.FORECAST] = _evening_forecast()
+    await setup_integration()
+
+    data = config_entry.runtime_data.coordinator.data
+    assert "sunrise" not in data
+    assert data["daily_warnings_from"] == "2026-12-19"
+    assert "Old" not in [w["description"] for w in data["daily_warnings"]]
+    # Nothing is known of today, so there is nothing to replace it with.
+    assert hass_storage[key]["data"]["day"] == "2026-12-17"
+
+
+async def test_removing_the_entry_removes_its_storage(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    hass_storage: dict[str, Any],
+) -> None:
+    """No file is left behind."""
+    await setup_integration()
+    await _write_storage(hass)
+    assert f"{DOMAIN}.today.{ENTRY_ID}" in hass_storage
+
+    assert await hass.config_entries.async_remove(ENTRY_ID)
+    await hass.async_block_till_done()
+
+    assert f"{DOMAIN}.today.{ENTRY_ID}" not in hass_storage
+
+
+async def test_today_of_another_location_is_ignored(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    config_entry: MockConfigEntry,
+    pages: dict[Page, str | Exception],
+) -> None:
+    """After a reconfiguration the old place is not shown as the new one."""
+    await setup_integration()
+    await _write_storage(hass)
+
+    pages[Page.FORECAST] = change(_evening_forecast(), today={"city": "Debrecen"})
+    hass.config_entries.async_update_entry(config_entry, data={"location": "Debrecen"})
+    assert await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done()
+
+    data = config_entry.runtime_data.coordinator.data
+    assert "sunrise" not in data
+    assert data["daily_warnings_from"] == "2026-12-19"
+
+
+@pytest.mark.parametrize(
+    ("version", "data"), [(1, {"day": "2026-12-18"}), (99, {"day": "2026-12-18"})]
+)
+async def test_unusable_storage_does_not_stop_the_setup(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+    version: int,
+    data: dict[str, Any],
+) -> None:
+    """A wrong shape or a newer version is only logged."""
+    key = f"{DOMAIN}.today.{ENTRY_ID}"
+    hass_storage[key] = {"version": version, "key": key, "data": data}
+    await setup_integration()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert "Could not load the stored data of today" in caplog.text

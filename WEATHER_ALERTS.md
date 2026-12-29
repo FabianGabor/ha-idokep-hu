@@ -123,7 +123,7 @@ Ha az API nem érhető el, a riasztások szenzorai „nem elérhető” állapot
 
 A napi előrejelzés ikonjai (pl. „Köd”, „Hidegfront”, „Szeles nap”) nem hivatalos riasztások, és nincs színfokozatuk, ezért külön szenzorokban jelennek meg, és a fenti riasztásokat nem kapcsolják be. Éjfél után legfeljebb negyed óráig még az előző napot mutathatják.
 
-Az Időkép este már a holnapi nappal kezdheti a napi előrejelzést. Az integráció ilyenkor éjfélig megőrzi a korábban látott mai jelenségeket. Ha a Home Assistant este indul újra, a mai jelenség állapota éjfélig ismeretlen lehet.
+Az Időkép este már a holnapi nappal kezdheti a napi előrejelzést. Az integráció ilyenkor éjfélig megőrzi a korábban látott mai jelenségeket. Ez a Home Assistant újraindítása után is megmarad. Ha az integrációt aznap este adod hozzá először, a mai jelenség állapota éjfélig ismeretlen lehet.
 
 - `sensor.idokep_<település>_mai_idojarasi_jelenseg`: a mára jelzett jelenség
 - `sensor.idokep_<település>_holnapi_idojarasi_jelenseg`: a holnapra jelzett jelenség

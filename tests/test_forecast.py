@@ -37,3 +37,29 @@ def test_empty_cache_adds_nothing() -> None:
     data = {}
     ForecastCache().add_to(data, NOW)
     assert data == {}
+
+
+def test_nothing_to_save_without_a_forecast() -> None:
+    """There is nothing to keep before the first response."""
+    assert ForecastCache().export_today("Budapest", NOW) is None
+
+
+def test_today_round_trip_without_sun_times() -> None:
+    """A missing sun time stays missing, the known one comes back."""
+    cache = ForecastCache()
+    cache.restore_today(
+        {
+            "location": "Budapest",
+            "day": "2026-12-18",
+            "sun_times": {"sunrise": None, "sunset": "2026-12-18T15:53:00+01:00"},
+            "warnings": None,
+        },
+        "Budapest",
+        NOW,
+    )
+    assert cache.export_today("Budapest", NOW) == {
+        "location": "Budapest",
+        "day": "2026-12-18",
+        "sun_times": {"sunrise": None, "sunset": "2026-12-18T15:53:00+01:00"},
+        "warnings": None,
+    }

@@ -13,6 +13,7 @@ from .const import CONF_LOCATION, DOMAIN, LOGGER
 from .coordinator import (
     IdokepDataUpdateCoordinator,
     location_issue_id,
+    today_store,
 )
 from .data import IdokepData
 from .entity import weather_unique_id
@@ -39,6 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> bo
     await async_take_over(hass, entry)
     client = async_get_client(hass)
     coordinator = IdokepDataUpdateCoordinator(hass, entry, client)
+    await coordinator.async_restore()
     await coordinator.async_config_entry_first_refresh()
     stations = create_station_coordinators(hass, entry, client)
     entry.runtime_data = IdokepData(coordinator=coordinator, stations=stations)
@@ -68,6 +70,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> b
 async def async_remove_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> None:
     """Clean up when an entry is removed."""
     ir.async_delete_issue(hass, DOMAIN, location_issue_id(entry.entry_id))
+    await today_store(hass, entry.entry_id).async_remove()
     await async_undo_takeover(hass, entry)
 
 

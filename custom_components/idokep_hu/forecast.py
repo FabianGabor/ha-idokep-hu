@@ -12,13 +12,21 @@ from .const import DAILY_MAX_AGE, HOURLY_MAX_AGE
 if TYPE_CHECKING:
     from aioidokep import DailyWarning, Forecast, SunTimes
 
-    from .models import WeatherData
+    from .models import SavedToday, WeatherData
 
 
 def _is_fresh(
     fetched_at: dt.datetime | None, max_age: dt.timedelta, now: dt.datetime
 ) -> bool:
     return fetched_at is not None and now - fetched_at <= max_age
+
+
+def _to_text(time: dt.datetime | None) -> str | None:
+    return None if time is None else time.isoformat()
+
+
+def _to_time(text: str | None) -> dt.datetime | None:
+    return None if text is None else dt.datetime.fromisoformat(text)
 
 
 class ForecastCache:
@@ -61,6 +69,44 @@ class ForecastCache:
         self._forecast = merged
         self.fetched_at = now
         return missing
+
+    def export_today(self, location: str, now: dt.datetime) -> SavedToday | None:
+        """Return what Időkép drops in the evening, to keep it across a restart."""
+        today = now.astimezone(BUDAPEST_TZ).date().isoformat()
+        sun_times = None
+        if self._last_sun_times is not None and self._last_sun_times[0] == today:
+            times = self._last_sun_times[1]
+            sun_times = {
+                "sunrise": _to_text(times["sunrise"]),
+                "sunset": _to_text(times["sunset"]),
+            }
+        warnings = None
+        if self._last_warnings_from is not None and self._last_warnings_from <= today:
+            warnings = [w for w in self._last_warnings if w["date"] == today]
+        if sun_times is None and warnings is None:
+            return None
+        return {
+            "location": location,
+            "day": today,
+            "sun_times": sun_times,
+            "warnings": warnings,
+        }
+
+    def restore_today(self, saved: SavedToday, location: str, now: dt.datetime) -> None:
+        """Take over what was saved earlier the same day for the same location."""
+        today = now.astimezone(BUDAPEST_TZ).date().isoformat()
+        if saved["day"] != today or saved["location"] != location:
+            return
+        if (sun_times := saved["sun_times"]) is not None:
+            self._last_sun_times = (
+                today,
+                {
+                    "sunrise": _to_time(sun_times["sunrise"]),
+                    "sunset": _to_time(sun_times["sunset"]),
+                },
+            )
+        if (warnings := saved["warnings"]) is not None:
+            self._last_warnings, self._last_warnings_from = warnings, today
 
     def add_to(self, data: WeatherData, now: dt.datetime) -> None:
         """Add the parts that are not too old."""

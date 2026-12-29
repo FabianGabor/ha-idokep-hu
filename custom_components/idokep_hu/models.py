@@ -32,3 +32,12 @@ class NearbyObservation(Observation):
     """An observation with its distance in km."""
 
     distance: float
+
+
+class SavedToday(TypedDict):
+    """What is known of today, stored to survive a restart."""
+
+    location: str
+    day: str
+    sun_times: dict[str, str | None] | None
+    warnings: list[DailyWarning] | None
