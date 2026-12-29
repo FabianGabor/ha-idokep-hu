@@ -72,9 +72,9 @@ async def test_stale_forecast_items_are_dropped(
 
     # 23:55 Budapest time: the forecast is not due yet, the day changes soon.
     freezer.move_to("2026-12-18T22:55:00+00:00")
-    coordinator.forecast_fetched_at = dt.datetime.now(dt.UTC)
-    coordinator.hourly_fetched_at = coordinator.daily_fetched_at = dt.datetime.now(
-        dt.UTC
+    coordinator.forecast.fetched_at = dt.datetime.now(dt.UTC)
+    coordinator.forecast.hourly_fetched_at = coordinator.forecast.daily_fetched_at = (
+        dt.datetime.now(dt.UTC)
     )
     await coordinator.async_refresh()
     assert coordinator.data["hourly_forecast"][0]["datetime"] == (
