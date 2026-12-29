@@ -54,6 +54,7 @@ if TYPE_CHECKING:
 
     from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
+    from .models import DailyWarning, WeatherData
 
 PARALLEL_UPDATES = 0
 
@@ -62,8 +63,8 @@ PARALLEL_UPDATES = 0
 class IdokepSensorEntityDescription(SensorEntityDescription):
     """Describes an Időkép sensor."""
 
-    value_fn: Callable[[dict[str, Any]], str | int | date | datetime | None]
-    attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    value_fn: Callable[[WeatherData], str | int | date | datetime | None]
+    attrs_fn: Callable[[WeatherData], dict[str, Any]] | None = None
     required_key: str | None = None
 
 
@@ -75,7 +76,7 @@ def _today() -> date:
     return dt_util.utcnow().astimezone(BUDAPEST_TZ).date()
 
 
-def _phenomena_on(data: dict[str, Any], days_ahead: int) -> list[dict[str, Any]] | None:
+def _phenomena_on(data: WeatherData, days_ahead: int) -> list[DailyWarning] | None:
     """Return the phenomena of today (0) or a later day, None if not covered."""
     day = (_today() + timedelta(days=days_ahead)).isoformat()
     if day < data["daily_warnings_from"]:
@@ -83,36 +84,36 @@ def _phenomena_on(data: dict[str, Any], days_ahead: int) -> list[dict[str, Any]]
     return [w for w in data["daily_warnings"] if w["date"] == day]
 
 
-def _upcoming_phenomena(data: dict[str, Any]) -> list[dict[str, Any]]:
+def _upcoming_phenomena(data: WeatherData) -> list[DailyWarning]:
     today = _today().isoformat()
     return [w for w in data["daily_warnings"] if w["date"] >= today]
 
 
-def _describe(phenomena: list[dict[str, Any]]) -> str:
+def _describe(phenomena: list[DailyWarning]) -> str:
     """Return Időkép's texts, or NO_PHENOMENON for a day without any."""
     return ", ".join(dict.fromkeys(p["description"] for p in phenomena)) or (
         NO_PHENOMENON
     )
 
 
-def _day_value(days_ahead: int) -> Callable[[dict[str, Any]], str | None]:
-    def value(data: dict[str, Any]) -> str | None:
+def _day_value(days_ahead: int) -> Callable[[WeatherData], str | None]:
+    def value(data: WeatherData) -> str | None:
         phenomena = _phenomena_on(data, days_ahead)
         return None if phenomena is None else _describe(phenomena)
 
     return value
 
 
-def _day_attrs(days_ahead: int) -> Callable[[dict[str, Any]], dict[str, Any]]:
+def _day_attrs(days_ahead: int) -> Callable[[WeatherData], dict[str, Any]]:
     return lambda data: {"phenomena": _phenomena_on(data, days_ahead)}
 
 
-def _next_value(data: dict[str, Any]) -> str:
+def _next_value(data: WeatherData) -> str:
     upcoming = _upcoming_phenomena(data)
     return _describe([p for p in upcoming if p["date"] == upcoming[0]["date"]])
 
 
-def _next_attrs(data: dict[str, Any]) -> dict[str, Any]:
+def _next_attrs(data: WeatherData) -> dict[str, Any]:
     upcoming = _upcoming_phenomena(data)
     return {
         "date": upcoming[0]["date"] if upcoming else None,
@@ -120,18 +121,25 @@ def _next_attrs(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _get(key: str) -> Callable[[dict[str, Any]], Any]:
+def _get(key: str) -> Callable[[WeatherData], Any]:
     return lambda data: data.get(key)
 
 
-def _alert_level(alert_type: str) -> Callable[[dict[str, Any]], str | None]:
-    return lambda data: data["alert_levels"].get(alert_type, {}).get("level")
+def _alert_level(alert_type: str) -> Callable[[WeatherData], str | None]:
+    def value(data: WeatherData) -> str | None:
+        levels = data["alerts"]["alert_levels"].get(alert_type)
+        return None if levels is None else levels["level"]
+
+    return value
 
 
-def _alert_attrs(alert_type: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    def attrs(data: dict[str, Any]) -> dict[str, Any]:
-        levels = data["alert_levels"].get(alert_type, {})
-        return {period: levels.get(period) for period in ("now", "today")}
+def _alert_attrs(alert_type: str) -> Callable[[WeatherData], dict[str, Any]]:
+    def attrs(data: WeatherData) -> dict[str, Any]:
+        levels = data["alerts"]["alert_levels"].get(alert_type)
+        return {
+            "now": None if levels is None else levels["now"],
+            "today": None if levels is None else levels["today"],
+        }
 
     return attrs
 
@@ -200,7 +208,7 @@ SENSOR_DESCRIPTIONS: tuple[IdokepSensorEntityDescription, ...] = (
             options=list(API_ALERT_LEVELS),
             value_fn=_alert_level(alert_type),
             attrs_fn=_alert_attrs(alert_type),
-            required_key="alert_levels",
+            required_key="alerts",
         )
         for alert_type in API_ALERT_TYPES.values()
     ),

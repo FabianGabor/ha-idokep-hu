@@ -35,9 +35,9 @@
       }
     },
     "error": {
-      "cannot_connect": "Could not reach idokep.hu. Check your internet connection and try again.",
-      "cannot_read_data": "Could not read the data from idokep.hu. Try again later.",
-      "invalid_location": "Időkép does not know this location and returned data for {resolved} instead. Check the spelling on idokep.hu.",
+      "cannot_connect": "Could not reach Időkép. Check your internet connection and try again.",
+      "cannot_read_data": "Could not read the data from Időkép. Try again later.",
+      "invalid_location": "Időkép does not know this location. Check the spelling on idokep.hu.",
       "unknown": "Unexpected error, see the Home Assistant log for details."
     },
     "abort": {
@@ -516,16 +516,16 @@
   },
   "exceptions": {
     "cannot_connect": {
-      "message": "Could not reach idokep.hu for {location}: {error}"
+      "message": "Could not reach Időkép for {location}: {error}"
     },
     "wrong_location": {
-      "message": "idokep.hu returned {resolved} instead of {location}; refusing to publish data for the wrong location"
+      "message": "Időkép does not know the location {location}"
     },
     "rate_limited": {
-      "message": "idokep.hu is rate limiting requests for {location}, backing off"
+      "message": "Időkép is rate limiting requests for {location}, backing off"
     },
     "parse_error": {
-      "message": "The idokep.hu page for {location} could not be parsed"
+      "message": "The response of Időkép for {location} could not be parsed"
     },
     "takeover_not_unloaded": {
       "message": "The {location} entry of the earlier integration is still in use, so the takeover continues later. If this persists, restart Home Assistant."
@@ -534,7 +534,7 @@
   "issues": {
     "location_not_found": {
       "title": "Időkép does not know the location {location}",
-      "description": "idokep.hu returned data for {resolved} instead of {location}, so entities that report weather data are unavailable. Open Settings → Devices & services → Időkép and reconfigure the entry with a valid settlement name. This issue clears once the location is recognised."
+      "description": "Időkép has no location called {location}, so entities that report weather data are unavailable. Open Settings → Devices & services → Időkép and reconfigure the entry with a valid settlement name. This issue clears once the location is recognised."
     }
   }
 }

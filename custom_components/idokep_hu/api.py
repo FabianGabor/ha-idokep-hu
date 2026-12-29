@@ -1,4 +1,4 @@
-"""Async HTTP client for idokep.hu (no Home Assistant imports)."""
+"""Async HTTP client for Időkép (no Home Assistant imports)."""
 
 from __future__ import annotations
 
@@ -20,34 +20,26 @@ if TYPE_CHECKING:
 
 API_URL = "https://androidapi.idokep.hu/api"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=10)
-# The API only adds optional data, which must not hold up the website's for long.
-API_TIMEOUT = aiohttp.ClientTimeout(total=5)
 HTTP_TOO_MANY_REQUESTS = 429
 
-# idokep.hu answers non-browser user agents inconsistently, so mimic a browser.
-_HEADERS: Mapping[str, str] = {
+# The files of the website (radar image, map data) are refused without a browser's
+# user agent. The API needs no such thing: it gets that of Home Assistant.
+_WEBSITE_HEADERS: Mapping[str, str] = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/126.0.0.0 Safari/537.36"
     ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept": "*/*",
     "Accept-Language": "hu-HU,hu;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
 
 class Page(StrEnum):
-    """Időkép resources used by the integration (value is the URL path segment)."""
+    """Responses of the API of Időkép's Android app (value is the path segment)."""
 
-    CURRENT = "idojaras"
-    HOURLY = "elorejelzes"
-    DAILY = "30napos"
-    ALERTS = "current_weather"
-    WIND = "weather"
-
-
-# Served as JSON by the API of Időkép's Android app instead of the website.
-API_PAGES = frozenset({Page.ALERTS, Page.WIND})
+    CURRENT = "current_weather"
+    FORECAST = "weather"
 
 
 class IdokepApiClientError(Exception):
@@ -68,11 +60,13 @@ class IdokepApiClientRateLimitError(IdokepApiClientCommunicationError):
 
 
 def page_url(page: Page, location: str) -> str:
-    """Build the URL of a page for a location (percent-encoded canonical name)."""
-    name = quote(canonical_location(location), safe="")
-    if page in API_PAGES:
-        return f"{API_URL}/{page}/{name}/"
-    return f"{BASE_URL}/{page}/{name}"
+    """Build the API URL for a location (percent-encoded canonical name)."""
+    return f"{API_URL}/{page}/{quote(canonical_location(location), safe='')}/"
+
+
+def location_page_url(location: str) -> str:
+    """Return the web page of a location, only for the user to open."""
+    return f"{BASE_URL}/idojaras/{quote(canonical_location(location), safe='')}"
 
 
 def station_page_url(user: str) -> str:
@@ -102,11 +96,13 @@ async def _get(
     session: aiohttp.ClientSession,
     url: str | URL,
     name: str,
-    timeout: aiohttp.ClientTimeout = REQUEST_TIMEOUT,  # noqa: ASYNC109
+    headers: Mapping[str, str] | None = None,
 ) -> AsyncGenerator[aiohttp.ClientResponse]:
     """Request a URL and map every failure to an IdokepApiClientError."""
     try:
-        async with session.get(url, headers=_HEADERS, timeout=timeout) as response:
+        async with session.get(
+            url, headers=headers, timeout=REQUEST_TIMEOUT
+        ) as response:
             if response.status == HTTP_TOO_MANY_REQUESTS:
                 raise IdokepApiClientRateLimitError(_retry_after(response.headers))
             response.raise_for_status()
@@ -124,7 +120,7 @@ async def _get(
 
 async def async_get_bytes(session: aiohttp.ClientSession, url: str) -> bytes:
     """Return a binary file or raise IdokepApiClientCommunicationError."""
-    async with _get(session, url, "file") as response:
+    async with _get(session, url, "file", _WEBSITE_HEADERS) as response:
         return await response.read()
 
 
@@ -141,21 +137,14 @@ async def async_get_station(session: aiohttp.ClientSession, user: str) -> str:
 
 
 class IdokepApiClient:
-    """Fetch raw pages from idokep.hu using a shared aiohttp session."""
+    """Fetch the API responses of a location using a shared aiohttp session."""
 
     def __init__(self, session: aiohttp.ClientSession, location: str) -> None:
         """Initialize the client for one location."""
         self._session = session
         self.location = location
 
-    async def async_get_page(self, page: Page, location: str | None = None) -> str:
-        """
-        Return the text of a page or raise IdokepApiClientCommunicationError.
-
-        The API only knows the exact name of a place, so callers can pass the one
-        the website resolved the configured location to.
-        """
-        url = page_url(page, location or self.location)
-        timeout = API_TIMEOUT if page in API_PAGES else REQUEST_TIMEOUT
-        async with _get(self._session, url, page, timeout) as response:
+    async def async_get_page(self, page: Page) -> str:
+        """Return the text of a response or raise IdokepApiClientCommunicationError."""
+        async with _get(self._session, page_url(page, self.location), page) as response:
             return await response.text()

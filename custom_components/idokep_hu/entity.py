@@ -8,7 +8,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from slugify import slugify
 
-from .api import Page, page_url
+from .api import location_page_url
 from .const import ATTRIBUTION, CONF_LOCATION, DOMAIN, NAME
 from .coordinator import IdokepDataUpdateCoordinator
 from .parser import normalize_location
@@ -36,7 +36,7 @@ def location_device_info(entry: IdokepConfigEntry) -> DeviceInfo:
         manufacturer=NAME,
         model="Weather forecast",
         entry_type=DeviceEntryType.SERVICE,
-        configuration_url=page_url(Page.CURRENT, entry.data[CONF_LOCATION]),
+        configuration_url=location_page_url(entry.data[CONF_LOCATION]),
     )
 
 

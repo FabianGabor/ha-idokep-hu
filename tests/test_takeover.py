@@ -45,7 +45,7 @@ from custom_components.idokep_hu.takeover import (
     takeover_data,
 )
 
-from .conftest import load_fixture
+from .conftest import forecast_of
 
 LEGACY_ID = "01LEGACYBUDAPEST"
 STATION_ID = "01LEGACYSTATION"
@@ -383,9 +383,7 @@ async def test_takeover_of_several_locations(
     remaining = hass.config_entries.async_entries(LEGACY_DOMAIN)
     assert [entry.title for entry in remaining] == ["Szeged", "Pécs", "szeged", "Győr"]
 
-    pages[Page.CURRENT] = load_fixture("current_budapest.html").replace(
-        "<title>Budapest", "<title>Szeged"
-    )
+    pages[Page.FORECAST] = forecast_of("Szeged")
     [szeged] = [
         entry
         for entry in hass.config_entries.async_entries(DOMAIN)

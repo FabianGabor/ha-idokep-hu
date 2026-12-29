@@ -17,7 +17,7 @@ from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, P
 from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.coordinator import location_issue_id
 
-from .conftest import ENTRY_ID, load_fixture
+from .conftest import ENTRY_ID, forecast_of
 
 
 async def test_setup_and_unload(
@@ -25,11 +25,11 @@ async def test_setup_and_unload(
     setup_integration: Callable,
     mock_get_page: AsyncMock,
 ) -> None:
-    """The entry loads with three requests and unloads cleanly."""
+    """The entry loads with two requests and unloads cleanly."""
     entry: MockConfigEntry = await setup_integration()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert mock_get_page.await_count == 5
+    assert mock_get_page.await_count == 2
     assert entry.runtime_data.coordinator.data["temperature"] == 7
     assert hass.states.get("switch.integration_switch") is None
 
@@ -59,14 +59,17 @@ async def test_setup_retry_when_current_page_fails(
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_setup_with_failed_forecast_pages(
+@pytest.mark.parametrize(
+    "failure", [IdokepApiClientCommunicationError("down"), "<html></html>", "{}"]
+)
+async def test_setup_with_failed_forecast(
     hass: HomeAssistant,
     setup_integration: Callable,
     pages: dict,
+    failure: str | Exception,
 ) -> None:
-    """Forecast pages are optional: the entry loads without them."""
-    pages[Page.HOURLY] = IdokepApiClientCommunicationError("down")
-    pages[Page.DAILY] = "<html></html>"
+    """The forecast is optional: the entry loads without it."""
+    pages[Page.FORECAST] = failure
 
     entry: MockConfigEntry = await setup_integration()
 
@@ -109,9 +112,7 @@ async def test_entity_ids_contain_the_location(
     """Entities of several locations differ in the location, not in a number."""
     hass.config.language = "hu"
     await setup_integration()
-    pages[Page.CURRENT] = load_fixture("current_budapest.html").replace(
-        "<title>Budapest", "<title>Nyíregyháza"
-    )
+    pages[Page.FORECAST] = forecast_of("Nyíregyháza")
     other = MockConfigEntry(domain=DOMAIN, data={"location": "Nyíregyháza"})
     other.add_to_hass(hass)
     assert await hass.config_entries.async_setup(other.entry_id)
@@ -185,9 +186,7 @@ async def test_reconfigured_location_renames_only_the_device(
         entity.id: entity.entity_id
         for entity in er.async_entries_for_config_entry(entity_registry, ENTRY_ID)
     }
-    pages[Page.CURRENT] = load_fixture("current_budapest.html").replace(
-        "<title>Budapest", "<title>Szeged"
-    )
+    pages[Page.FORECAST] = forecast_of("Szeged")
     hass.config_entries.async_update_entry(entry, data={"location": "Szeged"})
     assert await hass.config_entries.async_reload(ENTRY_ID)
     await hass.async_block_till_done()

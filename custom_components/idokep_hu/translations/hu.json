@@ -35,9 +35,9 @@
       }
     },
     "error": {
-      "cannot_connect": "Az idokep.hu nem érhető el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
-      "cannot_read_data": "Az idokep.hu adatai nem olvashatók. Próbáld újra később.",
-      "invalid_location": "Az Időkép nem ismeri ezt a helyszínt, helyette {resolved} adatait küldte. Ellenőrizd az írásmódot az idokep.hu oldalon.",
+      "cannot_connect": "Az Időkép nem érhető el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
+      "cannot_read_data": "Az Időkép adatai nem olvashatók. Próbáld újra később.",
+      "invalid_location": "Az Időkép nem ismeri ezt a helyszínt. Ellenőrizd az írásmódot az idokep.hu oldalon.",
       "unknown": "Váratlan hiba, a részleteket a Home Assistant naplóban találod."
     },
     "abort": {
@@ -516,16 +516,16 @@
   },
   "exceptions": {
     "cannot_connect": {
-      "message": "Az idokep.hu nem érhető el ({location}): {error}"
+      "message": "Az Időkép nem érhető el ({location}): {error}"
     },
     "wrong_location": {
-      "message": "Az idokep.hu a(z) {location} helyett {resolved} adatait küldte; az integráció nem teszi közzé a rossz helyszín adatait"
+      "message": "Az Időkép nem ismeri a(z) {location} helyszínt"
     },
     "rate_limited": {
-      "message": "Az idokep.hu korlátozza a lekérdezéseket ({location}), várakozás"
+      "message": "Az Időkép korlátozza a lekérdezéseket ({location}), várakozás"
     },
     "parse_error": {
-      "message": "Az idokep.hu oldal nem dolgozható fel ({location})"
+      "message": "Az Időkép válasza nem dolgozható fel ({location})"
     },
     "takeover_not_unloaded": {
       "message": "A korábbi integráció {location} bejegyzése még használatban van, ezért az átvétel később folytatódik. Ha tartósan ezt látod, indítsd újra a Home Assistantot."
@@ -534,7 +534,7 @@
   "issues": {
     "location_not_found": {
       "title": "Az Időkép nem ismeri a(z) {location} helyszínt",
-      "description": "Az idokep.hu a(z) {location} helyett {resolved} adatait küldte, ezért az időjárási adatokat mutató entitások nem érhetők el. A Beállítások → Eszközök és szolgáltatások → Időkép oldalon konfiguráld újra a bejegyzést érvényes településnévvel. A probléma megszűnik, amint az Időkép felismeri a helyszínt."
+      "description": "Az Időképnek nincs {location} nevű helyszíne, ezért az időjárási adatokat mutató entitások nem érhetők el. A Beállítások → Eszközök és szolgáltatások → Időkép oldalon konfiguráld újra a bejegyzést érvényes településnévvel. A probléma megszűnik, amint az Időkép felismeri a helyszínt."
     }
   }
 }

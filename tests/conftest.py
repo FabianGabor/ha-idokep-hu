@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncGenerator, Callable, Generator
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -15,22 +17,29 @@ from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.observations import async_get_observation_coordinator
 
 FIXTURES = Path(__file__).parent / "fixtures"
-# Time the HTML fixtures were captured (Europe/Budapest is UTC+1 in December).
+# Time the fixtures were captured (Europe/Budapest is UTC+1 in December).
 FROZEN_TIME = "2026-12-18T16:30:00+00:00"
 ENTRY_ID = "01TESTENTRYID"
 
 PAGE_FIXTURES: dict[Page, str] = {
-    Page.CURRENT: "current_budapest.html",
-    Page.HOURLY: "hourly_budapest.html",
-    Page.DAILY: "daily_budapest.html",
-    Page.ALERTS: "alerts_budapest.json",
-    Page.WIND: "wind_budapest.json",
+    Page.CURRENT: "current_budapest.json",
+    Page.FORECAST: "forecast_budapest.json",
 }
 
 
 def load_fixture(name: str) -> str:
     """Return the content of a fixture file."""
     return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def change(content: str, **changes: Any) -> str:
+    """Return a JSON response with other top-level values."""
+    return json.dumps({**json.loads(content), **changes})
+
+
+def forecast_of(city: str) -> str:
+    """Return the forecast fixture as the response for another place."""
+    return change(load_fixture("forecast_budapest.json"), today={"city": city})
 
 
 @pytest.fixture(autouse=True)
@@ -77,7 +86,7 @@ def mock_get_page(
 ) -> Generator[AsyncMock]:
     """Patch the HTTP client to serve fixture pages."""
 
-    async def _get_page(page: Page, _location: str | None = None) -> str:
+    async def _get_page(page: Page) -> str:
         result = pages[page]
         if isinstance(result, Exception):
             raise result

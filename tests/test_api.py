@@ -1,4 +1,4 @@
-"""Tests for the idokep.hu HTTP client."""
+"""Tests for the Időkép HTTP client."""
 
 from __future__ import annotations
 
@@ -18,57 +18,46 @@ from custom_components.idokep_hu.api import (
     IdokepApiClientCommunicationError,
     IdokepApiClientRateLimitError,
     Page,
+    async_get_bytes,
     async_get_station,
+    location_page_url,
     page_url,
 )
 
-URL = "https://www.idokep.hu/idojaras/Budapest"
+URL = "https://androidapi.idokep.hu/api/current_weather/Budapest/"
 
 
 def test_page_url_quotes_location() -> None:
     """Locations are a single, percent-encoded path segment."""
-    assert page_url(Page.DAILY, " Pécs ") == "https://www.idokep.hu/30napos/P%C3%A9cs"
-    assert page_url(Page.CURRENT, "a/../b?c") == (
-        "https://www.idokep.hu/idojaras/a%2F..%2Fb%3Fc"
+    assert page_url(Page.FORECAST, " Pécs ") == (
+        "https://androidapi.idokep.hu/api/weather/P%C3%A9cs/"
     )
+    assert page_url(Page.CURRENT, "a/../b?c") == (
+        "https://androidapi.idokep.hu/api/current_weather/a%2F..%2Fb%3Fc/"
+    )
+    assert location_page_url("a/b") == "https://www.idokep.hu/idojaras/a%2Fb"
 
 
 def test_page_url_uses_district_name_known_by_idokep() -> None:
-    """Other district spellings would silently return Budapest."""
-    assert page_url(Page.HOURLY, "Budapest XI. kerület") == (
-        "https://www.idokep.hu/elorejelzes/Budapest%20XI.%20ker"
+    """Other district spellings are unknown to the API."""
+    assert page_url(Page.CURRENT, "Budapest XI. kerület") == (
+        "https://androidapi.idokep.hu/api/current_weather/Budapest%20XI.%20ker/"
     )
 
 
-def test_page_url_of_the_api() -> None:
-    """The API of the mobile app has another host and a trailing slash."""
-    assert page_url(Page.ALERTS, "Győr") == (
-        "https://androidapi.idokep.hu/api/current_weather/Gy%C5%91r/"
-    )
-
-
-async def test_get_page_of_another_spelling(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
-) -> None:
-    """The given name replaces the configured one."""
-    aioclient_mock.get(page_url(Page.ALERTS, "Budapest"), text="{}")
-    client = IdokepApiClient(async_get_clientsession(hass), "budapest")
-
-    assert await client.async_get_page(Page.ALERTS, "Budapest") == "{}"
-
-
-@pytest.mark.parametrize(("page", "seconds"), [(Page.ALERTS, 5), (Page.CURRENT, 20)])
-async def test_api_has_a_short_timeout(
-    hass: HomeAssistant, page: Page, seconds: int
-) -> None:
-    """A hanging API must not hold up the data of the website for long."""
+async def test_only_website_files_need_a_browser(hass: HomeAssistant) -> None:
+    """The API is asked in the name of Home Assistant."""
     session = async_get_clientsession(hass)
-    with (
-        patch.object(session, "get", side_effect=TimeoutError) as get,
-        pytest.raises(IdokepApiClientCommunicationError),
-    ):
-        await IdokepApiClient(session, "Budapest").async_get_page(page)
-    assert get.call_args.kwargs["timeout"].total == seconds
+    with patch.object(session, "get", side_effect=TimeoutError) as get:
+        with pytest.raises(IdokepApiClientCommunicationError):
+            await IdokepApiClient(session, "Budapest").async_get_page(Page.CURRENT)
+        assert get.call_args.kwargs["headers"] is None
+        with pytest.raises(IdokepApiClientCommunicationError):
+            await async_get_station(session, "alma")
+        assert get.call_args.kwargs["headers"] is None
+        with pytest.raises(IdokepApiClientCommunicationError):
+            await async_get_bytes(session, "https://www.idokep.hu/x")
+        assert "Mozilla" in get.call_args.kwargs["headers"]["User-Agent"]
 
 
 async def test_get_station(
@@ -89,7 +78,7 @@ async def test_get_station(
 async def test_get_page(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """The page HTML is returned."""
+    """The response is returned as text."""
     aioclient_mock.get(URL, text="<html>ok</html>")
     client = IdokepApiClient(async_get_clientsession(hass), "Budapest")
 

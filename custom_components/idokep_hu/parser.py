@@ -1,5 +1,5 @@
 """
-Pure HTML parsers for idokep.hu pages.
+Pure parsers for the JSON API of Időkép's Android app and the map data.
 
 This module has no Home Assistant imports so it can be tested in isolation and
 executed in an executor thread.
@@ -12,19 +12,36 @@ import html as html_lib
 import json
 import re
 import unicodedata
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from selectolax.lexbor import LexborHTMLParser, LexborNode
-
 from .const import LOGGER
+
+if TYPE_CHECKING:
+    from .models import (
+        Alert,
+        AlertLevels,
+        Alerts,
+        CurrentWeather,
+        DailyForecast,
+        DailyWarning,
+        Forecast,
+        HourlyForecast,
+        Observation,
+        Station,
+        SunTimes,
+    )
 
 BUDAPEST_TZ = ZoneInfo("Europe/Budapest")
 BASE_URL = "https://www.idokep.hu"
 
 
 class IdokepParseError(Exception):
-    """Raised when a page does not contain the expected data."""
+    """Raised when a response does not contain the expected data."""
+
+
+class IdokepLocationNotFoundError(IdokepParseError):
+    """Raised when Időkép does not know the location."""
 
 
 class IdokepStationNotFoundError(IdokepParseError):
@@ -67,6 +84,75 @@ CONDITION_MAP: dict[str, str] = {
     "ónos eső": "snowy-rainy",
     "szeles": "windy",
 }
+# The weather of the icon codes, copied from the script of Időkép's own map
+# (idokepterkep.min.js, 2026-12-29). The current weather of the API is only a code.
+# Nothing here is a guess: a code that Időkép doesn't list stays unknown.
+SKY_TITLES: dict[str, str] = {
+    "010": "derült",
+    "011": "pára",
+    "021": "gyengén felhős",
+    "022": "közepesen felhős",
+    "023": "erősen felhős",
+    "030": "borult",
+    "040": "ködszitálás",
+    "041": "szitálás",
+    "042": "gyenge eső",
+    "043": "eső",
+    "044": "intenzív eső",
+    "050": "havas eső",
+    "051": "havas eső",
+    "052": "ónos eső",
+    "053": "fagyott eső",
+    "061": "hószállingózás",
+    "062": "havazás",
+    "063": "intenzív havazás",
+    "064": "hófúvás",
+    "065": "hófúvás",
+    "080": "zápor",
+    "081": "zápor",
+    "082": "hózápor",
+    "083": "hózápor",
+    "088": "jégeső",
+    "090": "zivatar",
+    "091": "zivatar",
+    "092": "száraz zivatar",
+    "093": "jégeső",
+    "095": "hózivatar",
+    "099": "jégeső",
+    "100": "köd",
+    "101": "porvihar",
+}
+# Night icons and their daytime pairs, from the same script. It has no pair for 002,
+# which the map's observations call "derült".
+_NIGHT_SKIES: dict[str, str] = {
+    "002": "010",
+    "300": "100",
+    "310": "010",
+    "311": "011",
+    "321": "021",
+    "322": "022",
+    "323": "023",
+    "330": "030",
+    "340": "040",
+    "341": "041",
+    "342": "042",
+    "343": "043",
+    "351": "051",
+    "352": "052",
+    "361": "061",
+    "362": "062",
+    "363": "063",
+    "364": "064",
+    "365": "065",
+    "381": "081",
+    "383": "083",
+    "388": "088",
+    "390": "090",
+    "392": "092",
+    "395": "095",
+    "399": "099",
+}
+SKY_TITLES |= {night: SKY_TITLES[day] for night, day in _NIGHT_SKIES.items()}
 CONDITIONS: tuple[str, ...] = tuple(sorted(set(CONDITION_MAP.values())))
 
 ALERT_LEVELS: tuple[str, ...] = ("yellow", "orange", "red")
@@ -91,13 +177,6 @@ _DAILY_WARNING_TYPES: tuple[tuple[str, str], ...] = (
     ("szeles", "wind"),
     ("havazás", "snow"),
 )
-# The most severe first, in case a text mentions several levels.
-_ALERT_LEVEL_WORDS: tuple[tuple[str, str], ...] = (
-    ("piros", "red"),
-    ("vörös", "red"),
-    ("narancs", "orange"),
-    ("sárga", "yellow"),
-)
 # Alert types of the API and their English names (the levels are 0-3).
 API_ALERT_TYPES: dict[str, str] = {
     "zivatar": "thunderstorm",
@@ -115,6 +194,19 @@ _CURRENT_ALERT_TYPES = frozenset(
     {"thunderstorm", "wind", "rain", "freezing_rain", "blowing_snow"}
 )
 API_ALERT_LEVELS: tuple[str, ...] = ("none", *ALERT_LEVELS)
+# For describing one of several alerts, because Időkép has one sentence for all.
+_ALERT_LEVEL_NAMES = ("", "Sárga", "Narancs", "Piros")
+_ALERT_NAMES: dict[str, str] = {
+    "thunderstorm": "zivatar",
+    "wind": "szél",
+    "rain": "eső",
+    "freezing_rain": "ónos eső",
+    "blowing_snow": "hófúvás",
+    "snow": "havazás",
+    "fog": "köd",
+    "frost": "fagy",
+    "heat": "hőség",
+}
 # Station fields of the API: our name and the plausible range. The units are °C, hPa,
 # degrees, m/s, %, mm/h and mm.
 STATION_FIELDS: dict[str, tuple[str, float, float]] = {
@@ -129,33 +221,13 @@ STATION_FIELDS: dict[str, tuple[str, float, float]] = {
 }
 # Plausible limit of the hourly forecast in km/h.
 _MAX_WIND_SPEED = 300
+_MAX_BEARING = 360
+_MAX_PERCENT = 100
+# Plausible limit of a temperature in °C, in both directions.
+_MAX_TEMPERATURE = 60
 # Older measurements are not current any more; stations report every few minutes.
 MAX_MEASUREMENT_AGE = dt.timedelta(hours=1)
 _MAX_CLOCK_DRIFT = dt.timedelta(minutes=10)
-_HU_MONTHS: dict[str, int] = {
-    "január": 1,
-    "február": 2,
-    "március": 3,
-    "április": 4,
-    "május": 5,
-    "június": 6,
-    "július": 7,
-    "augusztus": 8,
-    "szeptember": 9,
-    "október": 10,
-    "november": 11,
-    "december": 12,
-}
-
-_WIND_ANGLE_RE = re.compile(r"--rotateAngle:\s*(-?\d+)")
-_TEMP_RE = re.compile(r"(-?\d+)[^\d]*(?:C|\u2103)")
-_INT_RE = re.compile(r"-?\d+")
-_TIME_RE = re.compile(r"(\d{1,2}):(\d{2})")
-_PERCENT_RE = re.compile(r"(\d{1,3})\s*%")
-_MM_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*mm")
-_HU_DATE_RE = re.compile(r"(\d{4})\.\s*([a-záéíóöőúüű]+)\s+(\d{1,2})\.", re.IGNORECASE)
-_MAX_DAY_NUMBER = 31
-_TITLE_RE = re.compile(r"^\s*(.+?)\s+időjárás\b", re.IGNORECASE)
 _BUDAPEST_DISTRICTS: tuple[str, ...] = (
     *("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"),
     *("XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII"),
@@ -164,12 +236,6 @@ _BUDAPEST_DISTRICTS: tuple[str, ...] = (
 _BUDAPEST_DISTRICT_RE = re.compile(
     r"(?:budapest,? )?(\d{1,2}|[ivx]+)(?:\. ?| )ker(?:\.|ulet)?"
 )
-_POPOVER_ALT_RE = re.compile(
-    r"forecastIcons/[^'\"]+['\"][^>]*alt=['\"]([^'\"]+)['\"]"
-    r"|alt=['\"]([^'\"]+)['\"][^>]*forecastIcons/"
-)
-_POPOVER_TEXT_RE = re.compile(r"forecastIcons/[^>]+>([^<]+)")
-
 _OBSERVATION_RE = re.compile(
     r"(?P<description>[^<]*?)(?:,\s*(?P<temperature>-?\d+(?:[.,]\d+)?)\s*°C)?"
     r"\s*<br>(?P<place>[^<]+),\s*\d{1,2}:\d{2}\b"
@@ -190,6 +256,7 @@ _ICON_ALIASES: dict[str, str] = {
 
 _unknown_conditions: set[str] = set()
 _unknown_alert_types: set[str] = set()
+_unknown_skies: set[str] = set()
 
 
 def map_condition(text: str | None) -> str | None:
@@ -220,8 +287,8 @@ def canonical_location(text: str) -> str:
     """
     Return the place name in the form Időkép resolves.
 
-    Budapest districts have their own data, but only under "Budapest XI. ker";
-    any other spelling (e.g. "Budapest XI. kerület") silently serves Budapest.
+    Budapest districts have their own data, but only under "Budapest XI. ker"; any
+    other spelling (e.g. "Budapest XI. kerület") is unknown.
     """
     if match := _BUDAPEST_DISTRICT_RE.fullmatch(_fold(text)):
         number = match.group(1).upper()
@@ -238,87 +305,23 @@ def normalize_location(text: str) -> str:
 
 
 def location_matches(requested: str, resolved: str | None) -> bool:
-    """
-    Return True if the page Időkép served belongs to the requested location.
-
-    Időkép silently falls back to Budapest for unknown locations (HTTP 200), so
-    the resolved name from the page title is compared with the request.
-    """
+    """Return True if both names mean the same place."""
     req = normalize_location(requested)
     return bool(req and resolved and req == normalize_location(resolved))
 
 
-def _document(html: str) -> LexborHTMLParser:
-    document = LexborHTMLParser(html, scripting=True)
-    document.strip_tags(["script", "style"])
-    return document
+def resolved_location(requested: str, city: str) -> str:
+    """
+    Return the name of the place the API served for the request.
 
-
-def _attr(tag: LexborNode | None, attr: str) -> str | None:
-    return tag.attrs.get(attr) if tag is not None else None
-
-
-def _text(tag: LexborNode | None, *, strip: bool = False) -> str:
-    return tag.text(strip=strip) if tag is not None else ""
-
-
-def _first_int(text: str | None) -> int | None:
-    if text and (match := _INT_RE.search(text)):
-        return int(match.group())
-    return None
-
-
-def _mm(text: str | None) -> float | None:
-    if text and (match := _MM_RE.search(text)):
-        return float(match.group(1).replace(",", "."))
-    return None
-
-
-def _local_now(now: dt.datetime | None) -> dt.datetime:
-    current = now or dt.datetime.now(BUDAPEST_TZ)
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=BUDAPEST_TZ)
-    return current.astimezone(BUDAPEST_TZ)
-
-
-def _today(now: dt.datetime | None) -> dt.date:
-    return _local_now(now).date()
-
-
-def _parse_location_name(document: LexborHTMLParser) -> str | None:
-    if match := _TITLE_RE.match(_text(document.css_first("head title"))):
-        return match.group(1).strip()
-    return None
-
-
-def _parse_sun_times(
-    document: LexborHTMLParser, today: dt.date
-) -> dict[str, dt.datetime]:
-    result: dict[str, dt.datetime] = {}
-    for key, label in (("sunrise", "Napkelte"), ("sunset", "Napnyugta")):
-        for img in document.css(f'img[alt="{label}"]'):
-            if (parent := img.parent) is not None and (
-                match := _TIME_RE.search(parent.text(separator=" ", strip=True))
-            ):
-                result[key] = dt.datetime.combine(
-                    today,
-                    dt.time(int(match.group(1)), int(match.group(2))),
-                    tzinfo=BUDAPEST_TZ,
-                )
-                break
-    return result
-
-
-def _daily_precipitation(col: LexborNode) -> float | None:
-    """Return the daily precipitation amount in mm ("." means none)."""
-    span = col.css_first("span.mm")
-    if span is None:
-        # Időkép only draws a rain bar for days with expected precipitation.
-        return None if col.css_first("div.rainlevel-container") is not None else 0.0
-    text = span.text(strip=True)
-    if text in ("", "."):
-        return 0.0
-    return _mm(text)
+    For a district the API returns the district's own data, but "Budapest" as its
+    name. That is not a fallback: an unknown place is an error in the API.
+    """
+    canonical = canonical_location(requested)
+    districts = {f"Budapest {number}. ker" for number in _BUDAPEST_DISTRICTS}
+    if canonical in districts and _fold(city) == "budapest":
+        return canonical
+    return city
 
 
 def _warning_type(description: str) -> str:
@@ -329,125 +332,12 @@ def _warning_type(description: str) -> str:
     return _alert_type(description)
 
 
-def _parse_daily_warnings(
-    document: LexborHTMLParser, today: dt.date
-) -> list[dict[str, Any]]:
-    """Return the warnings (e.g. fog, cold front) shown in the daily strip."""
-    warnings: list[dict[str, Any]] = []
-    fallback = today
-    for col in document.css("div.dailyForecastCol"):
-        day = _daily_date(col, fallback)
-        fallback = day + dt.timedelta(days=1)
-        popover = _attr(col.css_first("div.dfIconAlert a"), "data-bs-content")
-        if not popover:
-            continue
-        for line in LexborHTMLParser(popover).css("div.fc-line"):
-            if line.css_first('img[src*="alertIcons/"]') is None:
-                continue
-            if description := " ".join(line.text().split()):
-                warnings.append(
-                    {
-                        "date": day.isoformat(),
-                        "type": _warning_type(description),
-                        "description": description,
-                    }
-                )
-    return warnings
-
-
-def parse_current(html: str, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Parse the current conditions page (/idojaras/<location>)."""
-    document = _document(html)
-    match = _TEMP_RE.search(_text(document.css_first("div.current-temperature")))
-    if match is None:
-        msg = "Current temperature not found on the page"
-        raise IdokepParseError(msg)
-
-    if not (location := _parse_location_name(document)):
-        msg = "Current location not found in the page title"
-        raise IdokepParseError(msg)
-
-    result: dict[str, Any] = {
-        "location_name": location,
-        "temperature": int(match.group(1)),
-    }
-    cond_div = document.css_first("div.current-weather")
-    if condition_hu := _text(cond_div, strip=True):
-        result["condition_hu"] = condition_hu
-        result["condition"] = map_condition(condition_hu)
-    if (title_div := document.css_first("div.current-weather-title")) is not None:
-        result["weather_title"] = title_div.text(strip=True)
-    result.update(_parse_sun_times(document, _today(now)))
-    desc = document.css_first("div.shortCurrentWeatherText div.scTextDescription")
-    if short_forecast := _text(desc, strip=True):
-        result["short_forecast"] = short_forecast
-    # The page embeds the daily forecast strip, without today's column in the evening.
-    if (first_col := document.css_first("div.dailyForecastCol")) is not None:
-        today = _today(now)
-        first_day = _published_date(first_col, today)
-        if first_day == today:
-            result["precipitation"] = _daily_precipitation(first_col)
-        result["daily_warnings"] = _parse_daily_warnings(document, today)
-        result["daily_warnings_from"] = (first_day or today).isoformat()
-    return result
-
-
 def _alert_type(description: str) -> str:
     lowered = description.lower()
     for hungarian, english in ALERT_TYPE_MAP.items():
         if hungarian in lowered:
             return english
     return "general"
-
-
-def _alert_level(description: str) -> str | None:
-    lowered = description.lower()
-    return next((lvl for word, lvl in _ALERT_LEVEL_WORDS if word in lowered), None)
-
-
-def _parse_alerts(document: LexborHTMLParser) -> list[dict[str, Any]]:
-    alerts: list[dict[str, Any]] = []
-    seen: set[tuple[str, str]] = set()
-
-    def add(level: str, description: str, icon_url: str | None) -> None:
-        if (level, description) in seen:
-            return
-        seen.add((level, description))
-        alerts.append(
-            {
-                "level": level,
-                "type": _alert_type(description),
-                "description": description,
-                "icon_url": icon_url,
-            }
-        )
-
-    bar = document.css_first("div#topalertbar")
-    if bar is not None:
-        classes = (_attr(bar, "class") or "").split()
-        level = next((lvl for lvl in ALERT_LEVELS if lvl in classes), None)
-        link = bar.css_first("a")
-        if level and link is not None:
-            text = link.text(strip=True)
-            add(level, re.sub(r"^[\s\S]*?riasztás", "riasztás", text).strip(), None)
-
-    # The banner above the forecast, e.g. "Sárga figyelmeztetés sűrű ködre".
-    for banner in document.css("div.inlineWeatherAlert"):
-        text = " ".join(banner.text(separator=" ").split())
-        if (level := _alert_level(text)) is not None:
-            add(level, text, None)
-
-    for container in document.css("div.genericHourlyAlert"):
-        link = container.css_first("a.hover-over")
-        description = _attr(link, "data-bs-content")
-        if link is None or not description:
-            continue
-        if (level := _alert_level(description)) is None:
-            continue
-        src = _attr(link.css_first("img.forecast-alert-icon"), "src")
-        icon_url = f"{BASE_URL}{src}" if src and src.startswith("/") else src
-        add(level, description, icon_url)
-    return alerts
 
 
 def _parse_api(content: str) -> dict[str, Any]:
@@ -463,6 +353,9 @@ def _parse_api(content: str) -> dict[str, Any]:
     if (error := payload.get("error")) is not None:
         message = error.get("message") if isinstance(error, dict) else error
         msg = f"The API returned an error: {message}"
+        # "Nincs ilyen város!", also without accents.
+        if _fold(str(message)).startswith("nincs ilyen varos"):
+            raise IdokepLocationNotFoundError(msg)
         raise IdokepParseError(msg)
     return payload
 
@@ -477,275 +370,248 @@ def _int_value(value: Any) -> int | None:
         return None
 
 
-def _api_alert(entry: Any) -> tuple[str, int] | None:
-    """Return the English type and the level of an alert, None if unreadable."""
-    if not isinstance(entry, dict) or not isinstance(code := entry.get("type"), str):
-        return None
-    if (alert_type := API_ALERT_TYPES.get(code)) is None:
-        if code not in _unknown_alert_types:
-            _unknown_alert_types.add(code)
-            LOGGER.warning(
-                "Unknown Időkép alert type %r, please report it at "
-                "https://github.com/FabianGabor/ha-idokep-hu/issues",
-                code,
-            )
-        return None
-    level = _int_value(entry.get("level"))
-    if level is None or not 0 <= level < len(API_ALERT_LEVELS):
-        return None
-    return alert_type, level
+def _int_between(value: Any, low: int, high: int) -> int | None:
+    number = _int_value(value)
+    return number if number is not None and low <= number <= high else None
 
 
-def _combined_alert_level(
-    alert_type: str, periods: dict[str, int]
-) -> dict[str, str | None]:
+def _temperature(value: Any) -> float | None:
+    """Return a temperature; they are whole numbers, but nothing guarantees that."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        number = float(value)
+    except ValueError, OverflowError:
+        return None
+    # NaN and the infinities are never in the range.
+    if not -_MAX_TEMPERATURE <= number <= _MAX_TEMPERATURE:
+        return None
+    return int(number) if number.is_integer() else number
+
+
+def _text_value(value: Any) -> str | None:
+    """Return a text with single spaces, None if there is none."""
+    return (" ".join(value.split()) or None) if isinstance(value, str) else None
+
+
+def _api_time(value: Any) -> dt.datetime | None:
+    """Return a Unix time of the API in Hungarian time."""
+    if (timestamp := _int_value(value)) is None:
+        return None
+    try:
+        return dt.datetime.fromtimestamp(timestamp, BUDAPEST_TZ)
+    except OverflowError, OSError, ValueError:
+        return None
+
+
+def _api_items(value: Any) -> list[dict[str, Any]]:
+    """Return the objects of a list; anything else is left out."""
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, dict)]
+
+
+def _sky_title(item: dict[str, Any]) -> str | None:
+    """Return the weather in the words of Időkép, None for an unknown code."""
+    if title := _text_value(item.get("sky_title")):
+        return title
+    if not (code := str(item.get("sky") or "").strip()):
+        return None
+    if (title := SKY_TITLES.get(code)) is None and code not in _unknown_skies:
+        _unknown_skies.add(code)
+        LOGGER.warning(
+            "Unknown Időkép sky code %r, please report it at "
+            "https://github.com/FabianGabor/ha-idokep-hu/issues",
+            code,
+        )
+    return title
+
+
+def _alert_code(entry: Any) -> str | None:
+    """Return the type of an alert as the API calls it, None if unreadable."""
+    code = entry.get("type") if isinstance(entry, dict) else None
+    if not isinstance(code, str):
+        return None
+    if code not in API_ALERT_TYPES and code not in _unknown_alert_types:
+        _unknown_alert_types.add(code)
+        LOGGER.warning(
+            "Unknown Időkép alert type %r, please report it at "
+            "https://github.com/FabianGabor/ha-idokep-hu/issues",
+            code,
+        )
+    return code
+
+
+def _expected_periods(alert_type: str) -> set[str]:
+    """Return the periods for which Időkép gives the level of a type."""
+    return {"now", "today"} if alert_type in _CURRENT_ALERT_TYPES else {"today"}
+
+
+def _combined_alert_level(alert_type: str, periods: dict[str, int]) -> AlertLevels:
     names = {period: API_ALERT_LEVELS[level] for period, level in periods.items()}
-    expected = {"today"} | ({"now"} if alert_type in _CURRENT_ALERT_TYPES else set())
     highest = max(periods.values())
     return {
         "level": API_ALERT_LEVELS[highest]
-        if highest or expected <= set(names)
+        if highest or _expected_periods(alert_type) <= set(names)
         else None,
         "now": names.get("now"),
         "today": names.get("today"),
     }
 
 
-def parse_alert_levels(
-    content: str,
-    now: dt.datetime | None = None,  # noqa: ARG001
-) -> dict[str, Any]:
+def _active_alerts(levels: dict[str, int], text: str | None) -> list[Alert]:
+    """Return the alerts by the level of each type code, the most severe first."""
+    active = sorted(
+        ((code, level) for code, level in levels.items() if level),
+        key=lambda item: -item[1],
+    )
+    alerts: list[Alert] = []
+    for code, level in active:
+        alert_type = API_ALERT_TYPES.get(code, "general")
+        description = f"{_ALERT_LEVEL_NAMES[level]} figyelmeztetés"
+        if name := _ALERT_NAMES.get(alert_type):
+            description += f": {name}"
+        if text and len(active) == 1:
+            description = text
+        alerts.append(
+            {
+                "level": API_ALERT_LEVELS[level],
+                "type": alert_type,
+                "description": description,
+                "icon_url": None,
+            }
+        )
+    return alerts
+
+
+def _parse_alerts(alert: Any) -> Alerts | None:
     """
-    Parse the alert level per type from the API (/current_weather/<location>/).
+    Return the alerts of the API, None if there is nothing usable.
 
     Every type has a "now" and a "today" level. Időkép lists some types only for
     today; a level that is missing or unreadable is None, never "none". The overall
     level is the higher one, and only "none" if every expected level is known.
     """
-    msg = "No alerts found in the API response"
-    alert = _parse_api(content).get("alert")
     if not isinstance(alert, dict):
-        raise IdokepParseError(msg)
-    levels: dict[str, dict[str, int]] = {}
+        return None
+    periods: dict[str, dict[str, int]] = {}
+    complete = True
     for period in ("now", "today"):
         entries = alert.get(period)
         for entry in entries if isinstance(entries, list) else []:
-            if (parsed := _api_alert(entry)) is not None:
-                alert_type, level = parsed
-                known = levels.setdefault(alert_type, {})
-                known[period] = max(level, known.get(period, 0))
-    if not levels:
-        raise IdokepParseError(msg)
-    return {
-        "alert_levels": {
-            alert_type: _combined_alert_level(alert_type, periods)
-            for alert_type, periods in levels.items()
-        }
-    }
-
-
-def parse_wind_speeds(
-    content: str,
-    now: dt.datetime | None = None,  # noqa: ARG001
-) -> dict[str, Any]:
-    """
-    Parse the hourly wind speed in km/h from the API (/weather/<location>/).
-
-    The website only describes the strength in words. The result is keyed by the
-    Unix time of the hour.
-    """
-    hours = _parse_api(content).get("next_hours")
-    speeds: dict[int, int] = {}
-    for hour in hours if isinstance(hours, list) else []:
-        if not isinstance(hour, dict):
-            continue
-        timestamp = _int_value(hour.get("time"))
-        speed = _int_value(hour.get("wind_speed"))
-        if (
-            timestamp is not None
-            and speed is not None
-            and 0 <= speed <= _MAX_WIND_SPEED
-        ):
-            speeds[timestamp] = speed
-    if not speeds:
-        msg = "No wind speed found in the API response"
-        raise IdokepParseError(msg)
-    return {"wind_speeds": speeds}
-
-
-def alerts_by_level(alerts: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """Group alerts by severity level."""
-    grouped: dict[str, list[dict[str, Any]]] = {lvl: [] for lvl in ALERT_LEVELS}
-    for alert in alerts:
-        grouped[alert["level"]].append({k: v for k, v in alert.items() if k != "level"})
-    return grouped
-
-
-def _hourly_precipitation(card: LexborNode) -> float | None:
-    if card.css_first("div.rainlevel-na") is not None:
-        return 0.0
-    rainlevel = card.css_first("div.rainlevel")
-    if rainlevel is None:
-        return None
-    # Bar heights are pixels, not millimetres: only report explicit mm values.
-    container = rainlevel.parent or card
-    texts = [container.text(separator=" ", strip=True)]
-    texts += [
-        value
-        for el in container.css("[data-bs-content]")
-        if (value := _attr(el, "data-bs-content"))
-    ]
-    return next((mm for text in texts if (mm := _mm(text)) is not None), None)
-
-
-def _parse_hourly_card(card: LexborNode, day: dt.date, time: dt.time) -> dict[str, Any]:
-    temp = card.css_first("div.tempValue a")
-    icon = card.css_first("div.forecast-icon-container a")
-    chance_div = card.css_first("div.hourly-rain-chance")
-    chance = _PERCENT_RE.search(_text(chance_div))
-    wind_description, wind_bearing = _hourly_wind(card)
-    return {
-        "datetime": dt.datetime.combine(day, time, tzinfo=BUDAPEST_TZ).isoformat(),
-        "temperature": _first_int(_text(temp)),
-        "condition": map_condition(_attr(icon, "data-bs-content")),
-        "precipitation": _hourly_precipitation(card),
-        "precipitation_probability": int(chance.group(1)) if chance else None,
-        "wind_description": wind_description,
-        "wind_bearing": wind_bearing,
-    }
-
-
-def _hourly_wind(card: LexborNode) -> tuple[str | None, int | None]:
-    """Return Időkép's own wind text and the bearing the wind blows from."""
-    container = card.css_first("div.hourly-wind")
-    if container is None:
-        return None, None
-    description = _attr(container.css_first("a"), "data-bs-content")
-    style = _attr(container.css_first("div.wind"), "style")
-    angle = _WIND_ANGLE_RE.search(style or "")
-    return description or None, int(angle.group(1)) % 360 if angle else None
-
-
-def parse_hourly(html: str, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Parse the hourly forecast page (/elorejelzes/<location>), including alerts."""
-    document = _document(html)
-    local_now = _local_now(now)
-    day = local_now.date()
-    last_hour = local_now.hour
-    previous: tuple[int, int] | None = None
-    forecast: list[dict[str, Any]] = []
-    for card in document.css("div.wide-hourly-forecast-card"):
-        hour_div = card.css_first("div.wide-hourly-forecast-hour")
-        match = _TIME_RE.search(_text(hour_div))
-        if match is None:
-            continue
-        hour, minute = int(match.group(1)), int(match.group(2))
-        if hour > 23 or minute > 59:  # noqa: PLR2004
-            continue
-        if hour < last_hour:
-            day += dt.timedelta(days=1)
-        last_hour = hour
-        # The same hour twice in a row is the one repeated when summer time ends.
-        time = dt.time(hour, minute, fold=int((hour, minute) == previous))
-        previous = (hour, minute)
-        forecast.append(_parse_hourly_card(card, day, time))
-    if not forecast:
-        msg = "No hourly forecast found on the page"
-        raise IdokepParseError(msg)
-    alerts = _parse_alerts(document)
-    return {
-        "hourly_forecast": forecast,
-        "alerts": alerts,
-        "alerts_by_level": alerts_by_level(alerts),
-    }
-
-
-def _daily_date(col: LexborNode, fallback: dt.date) -> dt.date:
-    return _published_date(col, fallback) or fallback
-
-
-def _published_date(col: LexborNode, near: dt.date) -> dt.date | None:
-    """Return the column's date; a bare day number means the one closest to near."""
-    title = _attr(col.css_first("div.dfIconAlert a[title]"), "title")
-    if title and (match := _HU_DATE_RE.search(title)):
-        month = _HU_MONTHS.get(match.group(2).lower())
-        if month:
-            try:
-                return dt.date(int(match.group(1)), month, int(match.group(3)))
-            except ValueError:
-                pass
-    day_num = col.css_first("span.dfDayNum")
-    day = _first_int(_text(day_num))
-    if day is not None and 1 <= day <= _MAX_DAY_NUMBER:
-        candidates: list[dt.date] = []
-        for month_offset in (-1, 0, 1):
-            month_index = near.year * 12 + near.month - 1 + month_offset
-            year, month = divmod(month_index, 12)
-            try:
-                candidates.append(dt.date(year, month + 1, day))
-            except ValueError:
+            code = _alert_code(entry)
+            level = _int_between(entry.get("level"), 0, 3) if code else None
+            if code is None or level is None:
+                complete = False
                 continue
-        if candidates:
-            return min(candidates, key=lambda candidate: abs((candidate - near).days))
-    return None
-
-
-def _daily_temperatures(col: LexborNode) -> tuple[int | None, int | None]:
-    close = col.css_first("div.min-max-close, div.min-max-closer")
-    if close is not None:
-        links = close.css("a")
-        if len(links) >= 2:  # noqa: PLR2004
-            return (
-                _first_int(_text(links[0])),
-                _first_int(_text(links[1])),
-            )
-
-    def temp(class_: str) -> int | None:
-        link = col.css_first(f"div.{class_} a")
-        return _first_int(_text(link))
-
-    return temp("max"), temp("min")
-
-
-def _daily_condition(col: LexborNode) -> str | None:
-    popover = _attr(col.css_first("div.dfIconAlert a"), "data-bs-content")
-    if not popover:
+            known = periods.setdefault(code, {})
+            known[period] = max(level, known.get(period, 0))
+    levels = {
+        alert_type: _combined_alert_level(alert_type, periods[code])
+        for code, alert_type in API_ALERT_TYPES.items()
+        if code in periods
+    }
+    if not periods:
         return None
-    if match := _POPOVER_ALT_RE.search(popover):
-        return map_condition((match.group(1) or match.group(2)).strip())
-    if match := _POPOVER_TEXT_RE.search(popover):
-        return map_condition(match.group(1).strip())
-    return None
+    text = _text_value(alert.get("text"))
+    return {
+        "alert_levels": levels,
+        "alerts": _active_alerts(
+            {code: max(known.values()) for code, known in periods.items()}, text
+        ),
+        "alert_text": text,
+        "alerts_complete": complete
+        and all(
+            _expected_periods(alert_type) <= set(periods.get(code, ()))
+            for code, alert_type in API_ALERT_TYPES.items()
+        ),
+    }
 
 
-def parse_daily(html: str, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Parse the 30 day forecast page (/30napos/<location>)."""
-    document = _document(html)
-    today = _today(now)
-    forecast: list[dict[str, Any]] = []
-    previous_date: dt.date | None = None
-    for index, col in enumerate(document.css("div.dailyForecastCol")):
-        high, low = _daily_temperatures(col)
-        fallback_date = (
-            previous_date + dt.timedelta(days=1)
-            if previous_date is not None
-            else today + dt.timedelta(days=index)
-        )
-        forecast_date = _daily_date(col, fallback_date)
-        forecast.append(
+def parse_current(content: str) -> CurrentWeather:
+    """Parse the current weather and the alerts (/current_weather/<location>/)."""
+    payload = _parse_api(content)
+    if (temperature := _temperature(payload.get("temp"))) is None:
+        msg = "No current temperature found in the API response"
+        raise IdokepParseError(msg)
+    title = _sky_title(payload)
+    return {
+        "temperature": temperature,
+        "condition": map_condition(title),
+        # Written like on the website.
+        "condition_hu": title[:1].upper() + title[1:] if title else None,
+        "alerts": _parse_alerts(payload.get("alert")),
+    }
+
+
+def _parse_hour(item: dict[str, Any]) -> HourlyForecast | None:
+    if (time := _api_time(item.get("time"))) is None:
+        return None
+    bearing = _int_between(item.get("wind_direction"), 0, _MAX_BEARING)
+    return {
+        "datetime": time.isoformat(),
+        "temperature": _temperature(item.get("temp")),
+        "condition": map_condition(_sky_title(item)),
+        "precipitation_probability": _int_between(
+            item.get("rain_percentage"), 0, _MAX_PERCENT
+        ),
+        # The API names no unit; it is km/h, see the project memory. Its "rain" is
+        # not used, because it contradicts the weather of the same hour.
+        "wind_speed": _int_between(item.get("wind_speed"), 0, _MAX_WIND_SPEED),
+        "wind_bearing": None if bearing is None else bearing % _MAX_BEARING,
+    }
+
+
+def parse_forecast(content: str) -> Forecast:
+    """Parse the hourly and the daily forecast (/weather/<location>/)."""
+    payload = _parse_api(content)
+    today = payload.get("today")
+    location = _text_value(today.get("city")) if isinstance(today, dict) else None
+    if location is None:
+        msg = "No location found in the API response"
+        raise IdokepParseError(msg)
+    hourly = [
+        hour
+        for item in _api_items(payload.get("next_hours"))
+        if (hour := _parse_hour(item)) is not None
+    ]
+    daily: list[DailyForecast] = []
+    warnings: list[DailyWarning] = []
+    sun_times: dict[str, SunTimes] = {}
+    for item in _api_items(payload.get("next_days")):
+        if (time := _api_time(item.get("time"))) is None:
+            continue
+        day = time.date().isoformat()
+        daily.append(
             {
-                "datetime": forecast_date.isoformat(),
-                "temperature": high,
-                "templow": low,
-                "condition": _daily_condition(col),
-                "precipitation": _daily_precipitation(col),
+                "datetime": day,
+                "temperature": _temperature(item.get("temp_max")),
+                "templow": _temperature(item.get("temp_min")),
+                "condition": map_condition(_sky_title(item)),
             }
         )
-        previous_date = forecast_date
-    if not forecast:
-        msg = "No daily forecast found on the page"
+        sun_times[day] = {
+            "sunrise": _api_time(item.get("sunrise")),
+            "sunset": _api_time(item.get("sunset")),
+        }
+        if text := _text_value(item.get("warn_text")):
+            warnings.append(
+                {"date": day, "type": _warning_type(text), "description": text}
+            )
+    if not hourly and not daily:
+        msg = "No forecast found in the API response"
         raise IdokepParseError(msg)
-    return {"daily_forecast": forecast}
+    text = payload.get("forecast_text")
+    return {
+        "location_name": location,
+        "short_forecast": _text_value(text.get("front"))
+        if isinstance(text, dict)
+        else None,
+        "hourly_forecast": hourly,
+        "daily_forecast": daily,
+        "daily_warnings": warnings,
+        "sun_times": sun_times,
+    }
 
 
 def _observation_icon(code: str) -> str | None:
@@ -756,7 +622,7 @@ def _observation_icon(code: str) -> str | None:
     return f"{BASE_URL}/assets/forecastIcons/{_ICON_ALIASES.get(code, code)}.svg"
 
 
-def _parse_observation(item: dict[str, Any]) -> dict[str, Any] | None:
+def _parse_observation(item: dict[str, Any]) -> Observation | None:
     match = _OBSERVATION_RE.match(html_lib.unescape(str(item["tip"])))
     if match is None:
         return None
@@ -778,7 +644,7 @@ def _parse_observation(item: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def parse_observations(content: bytes) -> list[dict[str, Any]]:
+def parse_observations(content: bytes) -> list[Observation]:
     """Parse the observations of the Időkép map, skipping unreadable ones."""
     msg = "No observations found in the map data"
     try:
@@ -787,7 +653,7 @@ def parse_observations(content: bytes) -> list[dict[str, Any]]:
         raise IdokepParseError(msg) from err
     if not isinstance(items, list):
         raise IdokepParseError(msg)
-    observations: list[dict[str, Any]] = []
+    observations: list[Observation] = []
     for item in items:
         try:
             observation = _parse_observation(item)
@@ -821,7 +687,7 @@ def _measurement(value: Any, low: float, high: float) -> float | None:
     return value if low <= value <= high else None
 
 
-def parse_station(content: str, now: dt.datetime | None = None) -> dict[str, Any]:
+def parse_station(content: str, now: dt.datetime | None = None) -> Station:
     """
     Parse a user's weather station (/station_measurements/).
 
@@ -837,7 +703,7 @@ def parse_station(content: str, now: dt.datetime | None = None) -> dict[str, Any
     if not isinstance(records, list):
         msg = "No measurements found in the API response"
         raise IdokepParseError(msg)
-    current = _local_now(now).astimezone(dt.UTC)
+    current = now or dt.datetime.now(dt.UTC)
     dated = sorted(
         (
             (measured_at, record)

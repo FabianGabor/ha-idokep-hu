@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from homeassistant.components.geo_location import GeolocationEvent
 from homeassistant.config_entries import ConfigEntryState
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .data import IdokepConfigEntry
+    from .models import NearbyObservation
 
 PARALLEL_UPDATES = 0
 
@@ -82,7 +83,7 @@ class IdokepObservation(GeolocationEvent):
         self,
         coordinator: IdokepObservationCoordinator,
         location: str,
-        observation: dict[str, Any],
+        observation: NearbyObservation,
     ) -> None:
         """Initialize the observation."""
         self._coordinator = coordinator
@@ -91,7 +92,7 @@ class IdokepObservation(GeolocationEvent):
         self.set_observation(observation)
 
     @callback
-    def set_observation(self, observation: dict[str, Any]) -> None:
+    def set_observation(self, observation: NearbyObservation) -> None:
         """Use the latest observation of the same observer."""
         # The state is always the distance: Home Assistant does not allow another.
         self._attr_name = observation["place"]
