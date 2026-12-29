@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .parser import ALERT_LEVELS
+from aioidokep import ALERT_LEVELS
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

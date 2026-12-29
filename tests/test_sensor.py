@@ -8,14 +8,13 @@ import logging
 from collections.abc import Callable
 
 import pytest
+from aioidokep import IdokepConnectionError
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
-
-from .conftest import change
+from .conftest import Page, change
 from .helpers import entity_id
 
 
@@ -58,7 +57,7 @@ async def test_sensors_unavailable_when_update_fails(
 ) -> None:
     """Entities become unavailable when the site cannot be reached."""
     entry = await setup_integration()
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("down")
+    pages[Page.CURRENT] = IdokepConnectionError("down")
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
 
@@ -95,7 +94,7 @@ async def test_phenomena(
     assert hass.states.get(upcoming).state == "none"
     assert hass.states.get(upcoming).attributes["date"] is None
 
-    pages[Page.FORECAST] = IdokepApiClientCommunicationError("down")
+    pages[Page.FORECAST] = IdokepConnectionError("down")
     freezer.tick(dt.timedelta(hours=27))
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from aioidokep import IdokepClient
 from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import IdokepApiClient
 from .const import CONF_LOCATION, DOMAIN, LOGGER
 from .coordinator import (
     IdokepDataUpdateCoordinator,
@@ -38,7 +38,7 @@ PLATFORMS: list[Platform] = [
 async def async_setup_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> bool:
     """Set up Időkép from a config entry."""
     await async_take_over(hass, entry)
-    client = IdokepApiClient(async_get_clientsession(hass), entry.data[CONF_LOCATION])
+    client = IdokepClient(async_get_clientsession(hass))
     coordinator = IdokepDataUpdateCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     stations = create_station_coordinators(hass, entry)

@@ -6,6 +6,7 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from aioidokep import ALERT_LEVELS
 from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
@@ -15,17 +16,17 @@ from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from .entity import IdokepEntity
-from .parser import ALERT_LEVELS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from aioidokep import Alert
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
-    from .models import Alert, LevelAlert, WeatherData
+    from .models import WeatherData
 
 PARALLEL_UPDATES = 0
 
@@ -78,22 +79,22 @@ def _alert_is_on(level: str | None = None) -> Callable[[WeatherData], bool | Non
 
 
 def _all_alerts_attrs(data: WeatherData) -> dict[str, Any]:
-    alerts = _alerts(data)
     return {
         "alert_count": _alert_count(data),
         **{f"{level}_alerts": _alert_count(data, level) for level in ALERT_LEVELS},
         "alert_text": data["alerts"]["alert_text"],
-        "alerts": alerts,
+        # Dashboards may read the icon, which the API does not have.
+        "alerts": [{**alert, "icon_url": None} for alert in _alerts(data)],
     }
 
 
 def _level_attrs(level: str) -> Callable[[WeatherData], dict[str, Any]]:
     def attrs(data: WeatherData) -> dict[str, Any]:
-        alerts: list[LevelAlert] = [
+        alerts = [
             {
                 "type": alert["type"],
                 "description": alert["description"],
-                "icon_url": alert["icon_url"],
+                "icon_url": None,
             }
             for alert in _alerts(data, level)
         ]

@@ -5,22 +5,22 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aioidokep import IdokepConnectionError
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
 from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.entity import location_unique_id
 
-from .conftest import ENTRY_ID, forecast_of, load_fixture
+from .conftest import ENTRY_ID, Page, forecast_of, load_fixture
 
 PECS_PAGE = forecast_of("Pécs")
 UNKNOWN_PLACE = '{"error": {"message": "Nincs ilyen varos!"}}'
 FLOW_ERRORS = [
     pytest.param(
-        IdokepApiClientCommunicationError("down"),
+        IdokepConnectionError("down"),
         {"base": "cannot_connect"},
         id="cannot_connect",
     ),

@@ -5,6 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
+from aioidokep import (
+    MAX_MEASUREMENT_AGE,
+    IdokepClient,
+    IdokepConnectionError,
+    IdokepParseError,
+    IdokepRateLimitError,
+    StationData,
+)
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
     ConfigEntryChange,
@@ -17,12 +25,6 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-    async_get_station,
-    station_page_url,
-)
 from .const import (
     CONF_PRIORITY,
     CONF_USER,
@@ -32,15 +34,14 @@ from .const import (
     STATION_UPDATE_INTERVAL,
     SUBENTRY_STATION,
 )
-from .models import StationData
-from .parser import MAX_MEASUREMENT_AGE, IdokepParseError, parse_station
+from .website import station_page_url
 
 if TYPE_CHECKING:
+    from aioidokep import Station
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from .data import IdokepConfigEntry
-    from .models import Station
 
 
 def station_user(text: str) -> str:
@@ -54,8 +55,7 @@ def station_user(text: str) -> str:
 
 async def async_fetch_station(hass: HomeAssistant, user: str) -> Station:
     """Download and parse the measurements of a user's station."""
-    content = await async_get_station(async_get_clientsession(hass), user)
-    return await hass.async_add_executor_job(parse_station, content, dt_util.utcnow())
+    return await IdokepClient(async_get_clientsession(hass)).get_station(user)
 
 
 def _coordinator_name(subentry: ConfigSubentry) -> str:
@@ -139,9 +139,9 @@ class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
             station = await async_fetch_station(
                 self.hass, self.subentry.data[CONF_USER]
             )
-        except IdokepApiClientRateLimitError as err:
+        except IdokepRateLimitError as err:
             raise UpdateFailed(str(err), retry_after=err.retry_after) from err
-        except (IdokepApiClientCommunicationError, IdokepParseError) as err:
+        except (IdokepConnectionError, IdokepParseError) as err:
             raise UpdateFailed(str(err)) from err
         if station["station_id"] != self.subentry.unique_id:
             msg = f"Időkép returned another station ({station['station_id']})"

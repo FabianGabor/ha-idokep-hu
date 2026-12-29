@@ -6,6 +6,7 @@ from collections.abc import Callable
 from unittest.mock import AsyncMock
 
 import pytest
+from aioidokep import IdokepConnectionError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -13,11 +14,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
 from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.coordinator import location_issue_id
 
-from .conftest import ENTRY_ID, forecast_of
+from .conftest import ENTRY_ID, Page, forecast_of
 
 
 async def test_setup_and_unload(
@@ -40,7 +40,7 @@ async def test_setup_and_unload(
 
 @pytest.mark.parametrize(
     "error",
-    [IdokepApiClientCommunicationError("down"), None],
+    [IdokepConnectionError("down"), None],
     ids=["unreachable", "unparsable"],
 )
 async def test_setup_retry_when_current_page_fails(
@@ -60,7 +60,7 @@ async def test_setup_retry_when_current_page_fails(
 
 
 @pytest.mark.parametrize(
-    "failure", [IdokepApiClientCommunicationError("down"), "<html></html>", "{}"]
+    "failure", [IdokepConnectionError("down"), "<html></html>", "{}"]
 )
 async def test_setup_with_failed_forecast(
     hass: HomeAssistant,

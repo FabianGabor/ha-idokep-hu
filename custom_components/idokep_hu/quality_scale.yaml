@@ -15,9 +15,7 @@ rules:
   config-flow-test-coverage: done
   dependency-transparency:
     status: done
-    comment: >
-      No runtime requirements. An upstream Core submission needs the API client
-      (api.py, parser.py, models.py) as a library on PyPI.
+    comment: The API client is aioidokep on PyPI, built and published by its public CI.
   docs-actions:
     status: exempt
     comment: The integration registers no service actions.

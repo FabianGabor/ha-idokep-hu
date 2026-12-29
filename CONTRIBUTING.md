@@ -77,7 +77,7 @@ Egy commitban több ilyen sor is lehet. A CI-t, a teszteket és a fejlesztői do
 
 ## Home Assistant minőségi skála
 
-A [`quality_scale.yaml`](./custom_components/idokep_hu/quality_scale.yaml) a HACS-integráció önértékelése, nem hivatalos Gold minősítés. A Core-ba kerüléshez az Időkép-kliensnek külön PyPI-csomagként is elérhetőnek kell lennie, a dokumentációnak a home-assistant.io oldalon, az ikonnak pedig a Brands tároló Core-integrációi között kell megjelennie. A minősítést a Home Assistant csapata hagyja jóvá.
+A [`quality_scale.yaml`](./custom_components/idokep_hu/quality_scale.yaml) a HACS-integráció önértékelése, nem hivatalos Gold minősítés. Az Időkép-kliens már külön PyPI-csomag, az [aioidokep](https://github.com/FabianGabor/aioidokep). A Core-ba kerüléshez még a dokumentációnak a home-assistant.io oldalon, az ikonnak pedig a Brands tároló Core-integrációi között kell megjelennie. A minősítést a Home Assistant csapata hagyja jóvá.
 
 ## Licenc
 

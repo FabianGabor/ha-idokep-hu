@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aioidokep import IdokepClient, IdokepConnectionError
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     SOURCE_IMPORT,
@@ -35,7 +36,6 @@ from pytest_homeassistant_custom_component.common import (
     mock_platform,
 )
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
 from custom_components.idokep_hu.const import CONF_TAKEOVER_FROM, DOMAIN
 from custom_components.idokep_hu.observations import async_get_observation_coordinator
 from custom_components.idokep_hu.takeover import (
@@ -45,7 +45,7 @@ from custom_components.idokep_hu.takeover import (
     takeover_data,
 )
 
-from .conftest import forecast_of
+from .conftest import Page, forecast_of
 
 LEGACY_ID = "01LEGACYBUDAPEST"
 STATION_ID = "01LEGACYSTATION"
@@ -76,9 +76,10 @@ async def cleanup(hass: HomeAssistant, mock_get_page: AsyncMock) -> None:
     """Serve the pages of Budapest and leave no timers behind."""
     with (
         mock_config_flow(LEGACY_DOMAIN, LegacyFlow),
-        patch(
-            "custom_components.idokep_hu.stations.async_get_station",
-            AsyncMock(side_effect=IdokepApiClientCommunicationError("down")),
+        patch.object(
+            IdokepClient,
+            "get_station",
+            AsyncMock(side_effect=IdokepConnectionError("down")),
         ),
     ):
         yield

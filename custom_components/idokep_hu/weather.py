@@ -27,11 +27,11 @@ from .entity import IdokepEntity, weather_unique_id
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from aioidokep import DailyForecast, HourlyForecast
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .data import IdokepConfigEntry
-    from .models import DailyForecast, HourlyForecast
 
 PARALLEL_UPDATES = 0
 
