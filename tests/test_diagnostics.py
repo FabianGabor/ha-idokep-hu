@@ -63,9 +63,9 @@ async def test_diagnostics_without_optional_data(
 ) -> None:
     """Missing parts are left out."""
     pages[Page.CURRENT] = '{"temp": 7}'
-    pages[Page.FORECAST] = IdokepRateLimitError(60)
+    pages[Page.FORECAST] = IdokepRateLimitError(600)
     entry = await setup_integration()
     result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert result["data"] == {"temperature": 7, "condition": None}
     assert result["coordinator"]["forecast_fetched_at"] is None
-    assert result["coordinator"]["forecast_retry_after"] == "2026-12-18T16:31:00+00:00"
+    assert result["coordinator"]["forecast_retry_after"] == "2026-12-18T16:40:00+00:00"

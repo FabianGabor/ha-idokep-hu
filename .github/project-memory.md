@@ -54,6 +54,7 @@ Living notes for AI assistants and contributors. **Copilot:** when you verify so
 
 Pull request and issue numbers before 2026-12-28 belong to HA-Idokep.
 
+- 2026-12-29: One rule for `Retry-After` (`retry.py`). HA schedules the next refresh exactly after `retry_after`, so 0 caused a continuous loop of requests. During the setup of an entry HA ignores `retry_after` and retries at its own growing intervals.
 - 2026-12-29: All weather data from the API; no HTML parsing and no `selectolax` any more.
 - 2026-12-28: Code moved from HA-Idokep without the cards, new domain `idokep_hu`, automatic takeover.
 - 2026-12-28: `dev` branch with automatic betas; merging it into `main` publishes the stable release.

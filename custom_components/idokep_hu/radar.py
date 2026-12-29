@@ -25,6 +25,7 @@ from .const import (
     RADAR_SQUEEZED_SIZE,
     RADAR_VIDEO_URL,
 )
+from .retry import retry_delay
 from .website import async_get_bytes
 
 if TYPE_CHECKING:
@@ -33,7 +34,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 _RETRY_INTERVAL = dt.timedelta(minutes=1)
-_MAX_RETRY_AFTER = dt.timedelta(days=1)
 _FFMPEG_TIMEOUT = 60
 # Home Assistant gives up on a camera image after 10 seconds.
 _MAX_WAIT = 5.0
@@ -167,10 +167,7 @@ class _CachedResource[T]:
             self._value = await self._fetch()
         except (IdokepError, RadarError) as err:
             if isinstance(err, IdokepRateLimitError):
-                seconds = err.retry_after or RADAR_REFRESH_INTERVAL.total_seconds()
-                delay = dt.timedelta(
-                    seconds=min(seconds, _MAX_RETRY_AFTER.total_seconds())
-                )
+                delay = retry_delay(err) or RADAR_REFRESH_INTERVAL
             if not self._failed:
                 self._failed = True
                 LOGGER.warning("Could not update the Időkép %s: %s", self._name, err)

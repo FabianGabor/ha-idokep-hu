@@ -219,11 +219,12 @@ async def test_station_goes_offline(
     [
         IdokepConnectionError("down"),
         IdokepRateLimitError(1200),
+        IdokepRateLimitError(0),
         "<html>",
         _station(id=""),
         _station(_record(hom=30), id="999"),
     ],
-    ids=["down", "rate_limited", "unreadable", "gone", "another_station"],
+    ids=["down", "rate_limited", "no_delay", "unreadable", "gone", "another_station"],
 )
 async def test_station_failure_and_recovery(
     hass: HomeAssistant,
@@ -242,8 +243,12 @@ async def test_station_failure_and_recovery(
     assert hass.states.get("weather.idokep_budapest").state == "cloudy"
     assert _state(hass, "temperature") is None
     assert _state(hass, "measured_at") == STATE_UNAVAILABLE
-    retry_after = getattr(response, "retry_after", None)
-    assert _coordinator(entry).last_exception.retry_after == retry_after
+    expected = (
+        max(response.retry_after, 300)
+        if isinstance(response, IdokepRateLimitError)
+        else None
+    )
+    assert _coordinator(entry).last_exception.retry_after == expected
 
     station_api.side_effect = None
     station_api.return_value = good
