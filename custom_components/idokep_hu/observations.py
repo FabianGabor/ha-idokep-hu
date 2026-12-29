@@ -5,13 +5,13 @@ from __future__ import annotations
 import datetime as dt
 from typing import TYPE_CHECKING
 
-from aioidokep import IdokepConnectionError, IdokepParseError, IdokepRateLimitError
+from aioidokep import IdokepError
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_RADIUS
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.singleton import singleton
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance
 
@@ -22,8 +22,8 @@ from .const import (
     OBSERVATION_UPDATE_INTERVAL,
     OBSERVATIONS_URL,
 )
+from .errors import update_failed
 from .models import Observation
-from .retry import retry_after
 from .website import async_get_bytes, parse_observations
 
 if TYPE_CHECKING:
@@ -68,10 +68,8 @@ class IdokepObservationCoordinator(DataUpdateCoordinator[list[Observation]]):
             observations = await self.hass.async_add_executor_job(
                 parse_observations, content
             )
-        except IdokepRateLimitError as err:
-            raise UpdateFailed(str(err), retry_after=retry_after(err)) from err
-        except (IdokepConnectionError, IdokepParseError) as err:
-            raise UpdateFailed(str(err)) from err
+        except IdokepError as err:
+            raise update_failed(err) from err
         oldest = dt_util.utcnow() - _MAX_AGE
         return [item for item in observations if item["observed_at"] >= oldest]
 

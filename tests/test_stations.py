@@ -47,6 +47,7 @@ from custom_components.idokep_hu.stations import (
 )
 
 from .conftest import ENTRY_ID, FROZEN_TIME
+from .helpers import assert_text
 
 NOW = dt.datetime.fromisoformat(FROZEN_TIME)
 SUBENTRY_ID = "01TESTSTATION"
@@ -215,14 +216,14 @@ async def test_station_goes_offline(
 
 
 @pytest.mark.parametrize(
-    "response",
+    ("response", "key"),
     [
-        IdokepConnectionError("down"),
-        IdokepRateLimitError(1200),
-        IdokepRateLimitError(0),
-        "<html>",
-        _station(id=""),
-        _station(_record(hom=30), id="999"),
+        (IdokepConnectionError("down"), "cannot_connect"),
+        (IdokepRateLimitError(1200), "rate_limited"),
+        (IdokepRateLimitError(0), "rate_limited"),
+        ("<html>", "parse_error"),
+        (_station(id=""), "station_not_found"),
+        (_station(_record(hom=30), id="999"), "another_station"),
     ],
     ids=["down", "rate_limited", "no_delay", "unreadable", "gone", "another_station"],
 )
@@ -231,6 +232,7 @@ async def test_station_failure_and_recovery(
     setup: Callable,
     station_api: AsyncMock,
     response: str | Exception,
+    key: str,
 ) -> None:
     """A failing station does not affect the location, even at startup."""
     good = station_api.return_value
@@ -249,6 +251,9 @@ async def test_station_failure_and_recovery(
         else None
     )
     assert _coordinator(entry).last_exception.retry_after == expected
+    assert _coordinator(entry).last_exception.translation_key == key
+    for language in ("hu", "en"):
+        assert_text(_coordinator(entry).last_exception, language)
 
     station_api.side_effect = None
     station_api.return_value = good

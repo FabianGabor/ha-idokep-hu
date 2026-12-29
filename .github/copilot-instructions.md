@@ -8,6 +8,7 @@ HACS custom integration (`domain: idokep_hu`) that reads the weather of Hungaria
 - `website.py`: links to idokep.hu, and the download (with browser-like headers, others are refused) and parser of the radar and map files. Parse only via `hass.async_add_executor_job`.
 - `models.py`: `TypedDict`s of the coordinators' data; those of the API responses are in aioidokep.
 - `coordinator.py`: one `DataUpdateCoordinator` per config entry. Fetches `current_weather` every 15 min (required: temperature, sky, alert levels) and `weather` every 30 min (hourly and daily forecast, phenomena, sun times); intervals and maximum ages live in `const.py`. A failed forecast keeps the previous hours for at most 1 h and the days for 26 h. Raises translated `UpdateFailed`; creates a Repairs issue when Időkép does not know the location.
+- `errors.py`: turns the errors of aioidokep into translated `UpdateFailed`s for every coordinator.
 - `retry.py`: the delay after HTTP 429 (`Retry-After` between 5 minutes and a day), used by every periodic or on-demand download after the setup.
 - `weather.py`, `sensor.py`, `binary_sensor.py`: `CoordinatorEntity` subclasses via `entity.py`, `EntityDescription` + `value_fn`, `has_entity_name`, `translation_key`, `PARALLEL_UPDATES = 0`.
 - `camera.py`, `radar.py`: nationwide radar image and video, downloaded on demand (at most every 5 min) and shared by all entries; the video is decoded with the `ffmpeg` integration's binary.
@@ -49,7 +50,7 @@ CI: `ci.yml` (lint, mypy and pytest on every PR), `validate.yml` (Hassfest + HAC
 - Do not poll more often than the intervals above; the API is unofficial and belongs to an app with ads.
 - Parser failures must raise `IdokepParseError` or degrade to `None`, never publish wrong data (wrong day, wrong location).
 - Never parse HTML, and never guess what the API lacks: leave it out.
-- Minimum HA is `hacs.json` `homeassistant` (2026.10.0). Code must run there and on current stable; guard newer APIs (see `UpdateFailedUnreachable` fallback in `coordinator.py`).
+- Minimum HA is `hacs.json` `homeassistant` (2026.10.0). Code must run there and on current stable; guard newer APIs (see `UpdateFailedUnreachable` fallback in `errors.py`).
 - Logs: lazy `%s` formatting, warn once on failure, info once on recovery; no per-cycle INFO.
 - Python 3.14 syntax such as `except TypeError, ValueError:` (PEP 758) is intentional and produced by Ruff; do not "fix" it.
 

@@ -527,6 +527,21 @@
     "parse_error": {
       "message": "Az Időkép válasza nem dolgozható fel ({location})"
     },
+    "station_not_found": {
+      "message": "Az Időkép nem talál időjárás-állomást ({location})"
+    },
+    "another_station": {
+      "message": "Az Időkép egy másik állomás adatait küldte ({location}, kapott azonosító: {station_id})"
+    },
+    "map_cannot_connect": {
+      "message": "Az Időkép térképe nem érhető el: {error}"
+    },
+    "map_rate_limited": {
+      "message": "Az Időkép korlátozza a térkép lekérdezését, várakozás"
+    },
+    "map_parse_error": {
+      "message": "Az Időkép térképének adatai nem dolgozhatók fel"
+    },
     "takeover_not_unloaded": {
       "message": "A korábbi integráció {location} bejegyzése még használatban van, ezért az átvétel később folytatódik. Ha tartósan ezt látod, indítsd újra a Home Assistantot."
     }
