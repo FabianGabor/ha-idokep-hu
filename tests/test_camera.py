@@ -188,6 +188,23 @@ async def test_radar_rate_limit(
     assert aioclient_mock.call_count == 2
 
 
+async def test_radar_rate_limit_with_tiny_delay(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A tiny Retry-After must not let every viewer cause a request."""
+    aioclient_mock.get(RADAR_IMAGE_URL, status=429, headers={"Retry-After": "1"})
+    radar = async_get_radar(hass)
+    await radar.async_get_image()
+    freezer.tick(dt.timedelta(minutes=4))
+    await radar.async_get_image()
+    assert aioclient_mock.call_count == 1
+    freezer.tick(dt.timedelta(minutes=1))
+    await radar.async_get_image()
+    assert aioclient_mock.call_count == 2
+
+
 async def test_radar_video_stream(
     hass: HomeAssistant,
     setup_integration: Callable,

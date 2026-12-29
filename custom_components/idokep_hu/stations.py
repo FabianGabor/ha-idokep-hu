@@ -34,6 +34,7 @@ from .const import (
     STATION_UPDATE_INTERVAL,
     SUBENTRY_STATION,
 )
+from .retry import retry_after
 from .website import station_page_url
 
 if TYPE_CHECKING:
@@ -140,7 +141,7 @@ class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
                 self.hass, self.subentry.data[CONF_USER]
             )
         except IdokepRateLimitError as err:
-            raise UpdateFailed(str(err), retry_after=err.retry_after) from err
+            raise UpdateFailed(str(err), retry_after=retry_after(err)) from err
         except (IdokepConnectionError, IdokepParseError) as err:
             raise UpdateFailed(str(err)) from err
         if station["station_id"] != self.subentry.unique_id:

@@ -23,6 +23,7 @@ from .const import (
     OBSERVATIONS_URL,
 )
 from .models import Observation
+from .retry import retry_after
 from .website import async_get_bytes, parse_observations
 
 if TYPE_CHECKING:
@@ -68,7 +69,7 @@ class IdokepObservationCoordinator(DataUpdateCoordinator[list[Observation]]):
                 parse_observations, content
             )
         except IdokepRateLimitError as err:
-            raise UpdateFailed(str(err), retry_after=err.retry_after) from err
+            raise UpdateFailed(str(err), retry_after=retry_after(err)) from err
         except (IdokepConnectionError, IdokepParseError) as err:
             raise UpdateFailed(str(err)) from err
         oldest = dt_util.utcnow() - _MAX_AGE

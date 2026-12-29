@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import math
 from typing import TYPE_CHECKING, NoReturn
 
 from aioidokep import (
@@ -31,6 +30,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .models import WeatherData
+from .retry import retry_after, retry_delay
 
 try:  # Added in Home Assistant 2026.12
     from homeassistant.helpers.update_coordinator import (  # type: ignore[attr-defined]
@@ -53,14 +53,6 @@ if TYPE_CHECKING:
 
 # The time between two cycles can be slightly shorter than the update interval.
 _INTERVAL_TOLERANCE = dt.timedelta(minutes=1)
-_MAX_RETRY_AFTER = dt.timedelta(days=7)
-
-
-def _bounded_retry_after(value: float | None) -> float | None:
-    """Return a finite, non-negative retry delay with a safe upper bound."""
-    if value is None or not math.isfinite(value):
-        return None
-    return min(max(value, 0.0), _MAX_RETRY_AFTER.total_seconds())
 
 
 def _is_fresh(
@@ -172,7 +164,7 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
                 translation_domain=DOMAIN,
                 translation_key="rate_limited",
                 translation_placeholders=placeholders,
-                retry_after=_bounded_retry_after(err.retry_after),
+                retry_after=retry_after(err),
             ) from err
         if isinstance(err, IdokepConnectionError):
             raise UpdateFailedUnreachable(
@@ -221,11 +213,8 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         if not isinstance(result, IdokepError):
             raise result
         if isinstance(result, IdokepRateLimitError):
-            delay = _bounded_retry_after(result.retry_after)
             self.forecast_retry_after = now + (
-                FORECAST_REFRESH_INTERVAL
-                if delay is None
-                else dt.timedelta(seconds=delay)
+                retry_delay(result) or FORECAST_REFRESH_INTERVAL
             )
         self._log_forecast_failure(result)
 
