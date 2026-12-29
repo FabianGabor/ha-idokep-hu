@@ -568,6 +568,77 @@ async def test_measured_sensors(
 
 
 @pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        (
+            "hu",
+            {
+                "temperature": "mert_homerseklet",
+                "pressure": "legnyomas",
+                "humidity": "paratartalom",
+                "wind_bearing": "szelirany",
+                "wind_speed": "szelero",
+                "wind_gust": "szellokes",
+                "precipitation_intensity": "csapadekintenzitas",
+                "precipitation_24h": "24_oras_csapadek",
+            },
+        ),
+        (
+            "en",
+            {
+                "temperature": "measured_temperature",
+                "pressure": "pressure",
+                "humidity": "humidity",
+                "wind_bearing": "wind_direction",
+                "wind_speed": "wind_speed",
+                "wind_gust": "wind_gust",
+                "precipitation_intensity": "precipitation_intensity",
+                "precipitation_24h": "24_hour_precipitation",
+            },
+        ),
+    ],
+)
+async def test_only_the_temperature_is_called_measured(
+    hass: HomeAssistant,
+    setup: Callable,
+    stations: dict[str, str | Exception],
+    language: str,
+    expected: dict[str, str],
+) -> None:
+    """Only the temperature has another value of the location beside it."""
+    hass.config.language = language
+    await setup()
+    registry = er.async_get(hass)
+    assert {
+        key: registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{ENTRY_ID}_measured_{key}"
+        )
+        for key in expected
+    } == {key: f"sensor.idokep_budapest_{name}" for key, name in expected.items()}
+
+
+async def test_existing_measured_entity_ids_stay(
+    hass: HomeAssistant,
+    setup: Callable,
+    stations: dict[str, str | Exception],
+    config_entry: MockConfigEntry,
+) -> None:
+    """An ID from before the shorter names is not renamed."""
+    hass.config.language = "hu"
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{ENTRY_ID}_measured_humidity",
+        suggested_object_id="idokep_budapest_mert_paratartalom",
+        config_entry=config_entry,
+    )
+    await setup()
+    assert hass.states.get(old.entity_id).state == "90.9"
+    assert hass.states.get(old.entity_id).name == "Időkép Budapest Páratartalom"
+
+
+@pytest.mark.parametrize(
     "failure",
     [_station(_record(61, **RECORD)), _station()],
     ids=["old", "empty"],
