@@ -32,10 +32,12 @@ from .const import (
 from .entity import location_unique_id
 from .observations import observation_area
 from .parser import (
+    IdokepLocationNotFoundError,
     IdokepParseError,
     IdokepStationNotFoundError,
     location_matches,
-    parse_current,
+    parse_forecast,
+    resolved_location,
 )
 from .stations import async_fetch_station, station_user
 from .takeover import async_find_legacy_entries, takeover_data
@@ -77,12 +79,11 @@ OPTIONS_SCHEMA = probatio.Schema(
 
 
 async def async_resolve_location(hass: HomeAssistant, location: str) -> str:
-    """Return the name of the place Időkép serves for the location."""
+    """Return the name of the location in the spelling of Időkép."""
     client = IdokepApiClient(async_get_clientsession(hass), location)
-    html = await client.async_get_page(Page.CURRENT)
-    current = await hass.async_add_executor_job(parse_current, html, None)
-    resolved: str = current["location_name"]
-    return resolved
+    content = await client.async_get_page(Page.FORECAST)
+    forecast = await hass.async_add_executor_job(parse_forecast, content)
+    return resolved_location(location, forecast["location_name"])
 
 
 class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -115,6 +116,8 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
             resolved = await async_resolve_location(self.hass, location)
         except IdokepApiClientCommunicationError:
             errors["base"] = "cannot_connect"
+        except IdokepLocationNotFoundError:
+            errors[CONF_LOCATION] = "invalid_location"
         except IdokepParseError:
             errors["base"] = "cannot_read_data"
         except Exception:  # noqa: BLE001
@@ -197,7 +200,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Add a new location."""
-        resolved = ""
         errors: dict[str, str] = {}
         if user_input is not None:
             location = user_input[CONF_LOCATION].strip()
@@ -216,7 +218,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="location",
             data_schema=self.add_suggested_values_to_schema(DATA_SCHEMA, user_input),
             errors=errors,
-            description_placeholders={"resolved": resolved},
         )
 
     async def async_step_reconfigure(
@@ -224,7 +225,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Change the location of an existing entry."""
         entry = self._get_reconfigure_entry()
-        resolved = ""
         errors: dict[str, str] = {}
         if user_input is not None:
             location = user_input[CONF_LOCATION].strip()
@@ -253,7 +253,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
                 DATA_SCHEMA, user_input or dict(entry.data)
             ),
             errors=errors,
-            description_placeholders={"resolved": resolved},
         )
 
 

@@ -50,11 +50,11 @@ A projekt konténeres fejlesztői környezetet tartalmaz, amely Visual Studio Co
 
 ## Tesztek
 
-A tesztek a [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) csomagot használják. Telepítsd az [uv](https://docs.astral.sh/uv/getting-started/installation/) eszközt, majd futtasd a `uv sync --locked` vagy a `make install` parancsot. Python 3.14.2 vagy újabb 3.14-es verzió szükséges; Windowson WSL-t vagy a fejlesztői konténert használd. A teljes ellenőrzést a `make all` paranccsal indíthatod. A feldolgozók tesztjei a `tests/fixtures` mappába mentett idokep.hu-oldalakkal futnak. Ha az Időkép megváltoztatja az oldalak szerkezetét, frissítsd ezeket és a tesztek elvárásait.
+A tesztek a [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) csomagot használják. Telepítsd az [uv](https://docs.astral.sh/uv/getting-started/installation/) eszközt, majd futtasd a `uv sync --locked` vagy a `make install` parancsot. Python 3.14.2 vagy újabb 3.14-es verzió szükséges; Windowson WSL-t vagy a fejlesztői konténert használd. A teljes ellenőrzést a `make all` paranccsal indíthatod. A feldolgozók tesztjei a `tests/fixtures` mappában lévő API-válaszokkal futnak. Ha az Időkép megváltoztatja a válaszok szerkezetét, frissítsd ezeket és a tesztek elvárásait.
 
 Az irányítópult-kártyák külön repóban vannak: [ha-skyscape-cards](https://github.com/FabianGabor/ha-skyscape-cards).
 
-A HTML-feldolgozó verzióját a [`manifest.json`](./custom_components/idokep_hu/manifest.json) és a [`pyproject.toml`](./pyproject.toml) fájlban együtt frissítsd. Függőség módosítása után futtasd a `uv lock` parancsot, és az így frissített `uv.lock` fájlt is tedd a commitba. Ellenőrizd az új verzió PyPI-kiadásának eredetét és azt, hogy a legkorábbi támogatott, valamint az aktuális stabil Home Assistant is telepíti.
+Az integrációnak nincs futásidejű függősége. Fejlesztői függőség módosítása után futtasd a `uv lock` parancsot, és az így frissített `uv.lock` fájlt is tedd a commitba.
 
 ## Kiadás
 

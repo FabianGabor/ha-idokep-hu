@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
@@ -14,8 +14,8 @@ from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
-from .api import Page
 from .entity import IdokepEntity
+from .parser import ALERT_LEVELS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
     from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
+    from .models import Alert, LevelAlert, WeatherData
 
 PARALLEL_UPDATES = 0
 
@@ -32,55 +33,83 @@ STORM_CONDITIONS = frozenset({"lightning", "lightning-rainy"})
 _ONE_HOUR = dt.timedelta(hours=1)
 
 
-def storm_expected(data: dict[str, Any], now: dt.datetime | None = None) -> bool:
-    """Return True if a thunderstorm is forecast for the current or next hour."""
+def storm_expected(data: WeatherData, now: dt.datetime | None = None) -> bool | None:
+    """
+    Return whether a thunderstorm is forecast for the current or next hour.
+
+    None if that is unknown, because the weather of these hours is missing.
+    """
     now = now or dt_util.utcnow()
-    for item in data.get("hourly_forecast") or []:
-        if item.get("condition") not in STORM_CONDITIONS:
-            continue
-        if (
-            now - _ONE_HOUR
-            < dt.datetime.fromisoformat(item["datetime"])
-            <= now + _ONE_HOUR
-        ):
+    conditions = [
+        item["condition"]
+        for item in data["hourly_forecast"]
+        if now - _ONE_HOUR
+        < dt.datetime.fromisoformat(item["datetime"])
+        <= now + _ONE_HOUR
+    ]
+    if STORM_CONDITIONS.intersection(conditions):
+        return True
+    return None if not conditions or None in conditions else False
+
+
+def _alerts(data: WeatherData, level: str | None = None) -> list[Alert]:
+    """Return the active alerts, optionally only those of a level."""
+    return [
+        alert
+        for alert in data["alerts"]["alerts"]
+        if level is None or alert["level"] == level
+    ]
+
+
+def _alert_count(data: WeatherData, level: str | None = None) -> int | None:
+    """Return the number of alerts, None if there may be an unknown one."""
+    count = len(_alerts(data, level))
+    return count if count or data["alerts"]["alerts_complete"] else None
+
+
+def _alert_is_on(level: str | None = None) -> Callable[[WeatherData], bool | None]:
+    def is_on(data: WeatherData) -> bool | None:
+        if _alerts(data, level):
             return True
-    return False
+        # An unknown level must not look like "no alert".
+        return False if data["alerts"]["alerts_complete"] else None
+
+    return is_on
 
 
-def _level_alerts(data: dict[str, Any], level: str) -> list[dict[str, Any]]:
-    alerts: list[dict[str, Any]] = (data.get("alerts_by_level") or {}).get(level, [])
-    return alerts
-
-
-def _all_alerts_attrs(data: dict[str, Any]) -> dict[str, Any]:
-    alerts = data.get("alerts") or []
+def _all_alerts_attrs(data: WeatherData) -> dict[str, Any]:
+    alerts = _alerts(data)
     return {
-        "alert_count": len(alerts),
-        "yellow_alerts": len(_level_alerts(data, "yellow")),
-        "orange_alerts": len(_level_alerts(data, "orange")),
-        "red_alerts": len(_level_alerts(data, "red")),
+        "alert_count": _alert_count(data),
+        **{f"{level}_alerts": _alert_count(data, level) for level in ALERT_LEVELS},
+        "alert_text": data["alerts"]["alert_text"],
         "alerts": alerts,
     }
 
 
-def _level_attrs(level: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    def attrs(data: dict[str, Any]) -> dict[str, Any]:
-        alerts = _level_alerts(data, level)
-        return {"alert_count": len(alerts), "alerts": alerts}
+def _level_attrs(level: str) -> Callable[[WeatherData], dict[str, Any]]:
+    def attrs(data: WeatherData) -> dict[str, Any]:
+        alerts: list[LevelAlert] = [
+            {
+                "type": alert["type"],
+                "description": alert["description"],
+                "icon_url": alert["icon_url"],
+            }
+            for alert in _alerts(data, level)
+        ]
+        return {"alert_count": _alert_count(data, level), "alerts": alerts}
 
     return attrs
-
-
-def _level_is_on(level: str) -> Callable[[dict[str, Any]], bool]:
-    return lambda data: bool(_level_alerts(data, level))
 
 
 @dataclass(frozen=True, kw_only=True)
 class IdokepBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Describes an Időkép binary sensor."""
 
-    is_on_fn: Callable[[dict[str, Any]], bool]
-    attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    is_on_fn: Callable[[WeatherData], bool | None]
+    # The sensor is unavailable without this part of the data.
+    required_key: Literal["alerts", "hourly_forecast"]
+    attrs_fn: Callable[[WeatherData], dict[str, Any]] | None = None
 
 
 ALERT_DESCRIPTIONS: tuple[IdokepBinarySensorEntityDescription, ...] = (
@@ -89,23 +118,26 @@ ALERT_DESCRIPTIONS: tuple[IdokepBinarySensorEntityDescription, ...] = (
         translation_key="storm_expected_1h",
         device_class=BinarySensorDeviceClass.SAFETY,
         is_on_fn=storm_expected,
+        required_key="hourly_forecast",
     ),
     IdokepBinarySensorEntityDescription(
         key="weather_alert",
         translation_key="weather_alert",
         device_class=BinarySensorDeviceClass.SAFETY,
-        is_on_fn=lambda data: bool(data.get("alerts")),
+        is_on_fn=_alert_is_on(),
         attrs_fn=_all_alerts_attrs,
+        required_key="alerts",
     ),
     *(
         IdokepBinarySensorEntityDescription(
             key=f"alert_{level}",
             translation_key=f"alert_{level}",
             device_class=BinarySensorDeviceClass.SAFETY,
-            is_on_fn=_level_is_on(level),
+            is_on_fn=_alert_is_on(level),
             attrs_fn=_level_attrs(level),
+            required_key="alerts",
         )
-        for level in ("yellow", "orange", "red")
+        for level in ALERT_LEVELS
     ),
 )
 
@@ -138,7 +170,7 @@ class IdokepBinarySensor(IdokepEntity, BinarySensorEntity):
     """Időkép alert/forecast binary sensor."""
 
     entity_description: IdokepBinarySensorEntityDescription
-    _unrecorded_attributes = frozenset({"alerts"})
+    _unrecorded_attributes = frozenset({"alerts", "alert_text"})
 
     def __init__(
         self,
@@ -154,12 +186,15 @@ class IdokepBinarySensor(IdokepEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        """Only report forecast-derived states while the hourly page is fresh."""
-        return super().available and self.coordinator.is_section_fresh(Page.HOURLY)
+        """Don't report a state that no recent data supports."""
+        return (
+            super().available
+            and self.entity_description.required_key in self.coordinator.data
+        )
 
     @property
-    def is_on(self) -> bool:
-        """Return True if the condition is active."""
+    def is_on(self) -> bool | None:
+        """Return True if the condition is active, None if unknown."""
         return self.entity_description.is_on_fn(self.coordinator.data)
 
     @property
@@ -171,7 +206,7 @@ class IdokepBinarySensor(IdokepEntity, BinarySensorEntity):
 
 
 class IdokepConnectivityBinarySensor(IdokepBinarySensor):
-    """Reports whether the last update from idokep.hu succeeded."""
+    """Reports whether the last update from Időkép succeeded."""
 
     @property
     def available(self) -> bool:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 from homeassistant.config_entries import (
@@ -32,6 +32,7 @@ from .const import (
     STATION_UPDATE_INTERVAL,
     SUBENTRY_STATION,
 )
+from .models import StationData
 from .parser import MAX_MEASUREMENT_AGE, IdokepParseError, parse_station
 
 if TYPE_CHECKING:
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from .data import IdokepConfigEntry
+    from .models import Station
 
 
 def station_user(text: str) -> str:
@@ -50,13 +52,10 @@ def station_user(text: str) -> str:
     return unquote(path.rpartition("/")[2]).strip()
 
 
-async def async_fetch_station(hass: HomeAssistant, user: str) -> dict[str, Any]:
+async def async_fetch_station(hass: HomeAssistant, user: str) -> Station:
     """Download and parse the measurements of a user's station."""
     content = await async_get_station(async_get_clientsession(hass), user)
-    station: dict[str, Any] = await hass.async_add_executor_job(
-        parse_station, content, dt_util.utcnow()
-    )
-    return station
+    return await hass.async_add_executor_job(parse_station, content, dt_util.utcnow())
 
 
 def _coordinator_name(subentry: ConfigSubentry) -> str:
@@ -87,7 +86,7 @@ def _loaded_state(entry: ConfigEntry) -> list[tuple[str, str]]:
     ]
 
 
-class IdokepStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
     """Fetch the measurements of one station (a config subentry)."""
 
     def __init__(
@@ -126,17 +125,16 @@ class IdokepStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         measured_at = self.data["times"].get(key)
         if measured_at is None or dt_util.utcnow() - measured_at > MAX_MEASUREMENT_AGE:
             return None
-        value: float = self.data["measurements"][key]
-        return value
+        return self.data["measurements"][key]
 
-    async def _async_update_data(self) -> dict[str, Any]:
+    async def _async_update_data(self) -> Station:
         try:
             return await self._async_fetch()
         finally:
             # Known before the listeners are called, whether it worked or not.
             self.answered = True
 
-    async def _async_fetch(self) -> dict[str, Any]:
+    async def _async_fetch(self) -> Station:
         try:
             station = await async_fetch_station(
                 self.hass, self.subentry.data[CONF_USER]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_RADIUS
 from homeassistant.core import callback
@@ -26,19 +26,21 @@ from .const import (
     OBSERVATION_UPDATE_INTERVAL,
     OBSERVATIONS_URL,
 )
+from .models import Observation
 from .parser import IdokepParseError, parse_observations
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .data import IdokepConfigEntry
+    from .models import NearbyObservation
 
 
 # The map lists about the last hour. Older items mean that the file is stuck.
 _MAX_AGE = dt.timedelta(hours=2)
 
 
-class IdokepObservationCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
+class IdokepObservationCoordinator(DataUpdateCoordinator[list[Observation]]):
     """
     Fetch the nationwide observations, shared by all config entries.
 
@@ -61,7 +63,7 @@ class IdokepObservationCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         )
         self.data = []
 
-    async def _async_update_data(self) -> list[dict[str, Any]]:
+    async def _async_update_data(self) -> list[Observation]:
         try:
             content = await async_get_bytes(
                 async_get_clientsession(self.hass), OBSERVATIONS_URL
@@ -98,11 +100,11 @@ def observation_area(
 
 
 def nearby_observations(
-    hass: HomeAssistant, entry: IdokepConfigEntry, observations: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
+    hass: HomeAssistant, entry: IdokepConfigEntry, observations: list[Observation]
+) -> list[NearbyObservation]:
     """Return the observations in the entry's area with their distance, sorted."""
     latitude, longitude, radius = observation_area(hass, entry)
-    nearby = [
+    nearby: list[NearbyObservation] = [
         {**item, "distance": round(meters / 1000, 1)}
         for item in observations
         if (

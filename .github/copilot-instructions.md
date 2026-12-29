@@ -1,20 +1,21 @@
 # Copilot instructions: Időkép Home Assistant integration
 
-HACS custom integration (`domain: idokep_hu`) that scrapes public weather pages from https://www.idokep.hu for Hungarian settlements; the alert level per type, the hourly wind speed and the weather stations come from the JSON API of Időkép's Android app. No credentials. Read [project-memory.md](project-memory.md) before non-trivial changes; it holds decisions, Időkép quirks and the change log.
+HACS custom integration (`domain: idokep_hu`) that reads the weather of Hungarian settlements from the JSON API of Időkép's Android app. It doesn't parse web pages (Home Assistant refuses integrations that do, ADR-0004). No credentials. Read [project-memory.md](project-memory.md) before non-trivial changes; it holds decisions, Időkép quirks and the change log.
 
 ## Architecture (`custom_components/idokep_hu/`)
 
-- `api.py`: pure async HTTP client, no HA imports. Uses the HA shared `aiohttp` session, browser-like headers, 20 s timeout, maps 429/`Retry-After`, timeouts, HTTP and decode errors to `IdokepApiClient*Error`.
-- `parser.py`: pure, synchronous `selectolax.lexbor` parsers (`parse_current`, `parse_hourly`, `parse_daily`) and JSON parsers for the API and the map, no HA imports. Run them only via `hass.async_add_executor_job`. Holds `CONDITION_MAP` (Hungarian text → HA condition), `ALERT_TYPE_MAP`, location normalization/matching.
-- `coordinator.py`: one `DataUpdateCoordinator` per config entry. Fetches `/idojaras` every 15 min (required), `/elorejelzes` (hourly + alerts) every 30 min, `/30napos` every 60 min, and the API's `current_weather` (alert level per type) every 15 min and `weather` (hourly wind speed) every 30 min; intervals live in `const.py`. Failed forecast sections keep cached data for at most 1 h (hourly, API) / 26 h (daily). Raises translated `UpdateFailed`; creates a Repairs issue when Időkép serves a different location.
+- `api.py`: pure async HTTP client, no HA imports. Uses the HA shared `aiohttp` session and its user agent (browser-like headers only for the radar and map files of the website, which refuse others), 20 s timeout, maps 429/`Retry-After`, timeouts, HTTP and decode errors to `IdokepApiClient*Error`.
+- `parser.py`: pure, synchronous JSON parsers (`parse_current`, `parse_forecast`, `parse_station`, `parse_observations`), no HA imports. Run them only via `hass.async_add_executor_job`. Holds `SKY_TITLES` (icon code → Hungarian text), `CONDITION_MAP` (Hungarian text → HA condition), location normalization/matching.
+- `models.py`: `TypedDict`s of everything the parsers and coordinators pass on. `Any` is only for raw JSON.
+- `coordinator.py`: one `DataUpdateCoordinator` per config entry. Fetches `current_weather` every 15 min (required: temperature, sky, alert levels) and `weather` every 30 min (hourly and daily forecast, phenomena, sun times); intervals and maximum ages live in `const.py`. A failed forecast keeps the previous hours for at most 1 h and the days for 26 h. Raises translated `UpdateFailed`; creates a Repairs issue when Időkép does not know the location.
 - `weather.py`, `sensor.py`, `binary_sensor.py`: `CoordinatorEntity` subclasses via `entity.py`, `EntityDescription` + `value_fn`, `has_entity_name`, `translation_key`, `PARALLEL_UPDATES = 0`.
 - `camera.py`, `radar.py`: nationwide radar image and video, downloaded on demand (at most every 5 min) and shared by all entries; the video is decoded with the `ffmpeg` integration's binary.
 - `observations.py`, `geo_location.py`: observations of the Időkép map, polled every 5 min by one coordinator shared by all entries; each entry shows those in its own area (options flow, default 80 km around the home).
 - `stations.py`: private weather stations, each a config subentry (`{"user": ...}` and an optional `priority`, unique ID = station ID) with its own coordinator, polled every 10 min. Entity unique IDs are `{subentry_id}_{description.key}`. The `measured_*` sensors of the location use the first station with a fresh value.
-- `config_flow.py`: `user` (a menu if there is something to take over), `location`, `takeover`, `import` (its further locations) and `reconfigure` steps, and the subentry flow for stations; validates by fetching and parsing the current page. Schemas use `probatio`, not `voluptuous`.
+- `config_flow.py`: `user` (a menu if there is something to take over), `location`, `takeover`, `import` (its further locations) and `reconfigure` steps, and the subentry flow for stations; validates by fetching and parsing the forecast. Schemas use `probatio`, not `voluptuous`.
 - `data.py`: `type IdokepConfigEntry = ConfigEntry[IdokepData]`; use `entry.runtime_data`, never `hass.data[DOMAIN]`.
 - `takeover.py`: moves the entries of the earlier version (domain `idokep`, [HA-Idokep](https://github.com/FabianGabor/HA-Idokep)) with their devices and entities. Offered by the `user` step of the config flow, done at the start of `async_setup_entry`.
-- `diagnostics.py`: explicit allowlist. Never add the location, URLs or raw HTML.
+- `diagnostics.py`: explicit allowlist. Never add the location, URLs or raw responses.
 - `quality_scale.yaml`: local HACS self-assessment only; do not claim an official Quality Scale tier.
 
 ## Commands
@@ -44,9 +45,9 @@ CI: `ci.yml` (lint, mypy and pytest on every PR), `validate.yml` (Hassfest + HAC
 - Never change entity `unique_id` formats (`{entry_id}_{description.key}`, weather `weather_unique_id()`), default entity IDs, config entry data (`{"location": ...}`, and `takeover_from` during a takeover), station subentry data or `VERSION = 1` without an `async_migrate_entry` plan.
 - No blocking I/O or parsing in the event loop. No new `aiohttp.ClientSession`; use `async_get_clientsession(hass)`.
 - Keep `api.py` and `parser.py` free of Home Assistant imports.
-- Do not poll more often than the intervals above; Időkép shows ads and dislikes scraping.
+- Do not poll more often than the intervals above; the API is unofficial and belongs to an app with ads.
 - Parser failures must raise `IdokepParseError` or degrade to `None`, never publish wrong data (wrong day, wrong location).
-- Keep `selectolax` pinned identically in `manifest.json` `requirements` and the `pyproject.toml` development group; pytest imports the parser before HA installs manifest requirements.
+- Never parse HTML, and never guess what the API lacks: leave it out.
 - Minimum HA is `hacs.json` `homeassistant` (2026.10.0). Code must run there and on current stable; guard newer APIs (see `UpdateFailedUnreachable` fallback in `coordinator.py`).
 - Logs: lazy `%s` formatting, warn once on failure, info once on recovery; no per-cycle INFO.
 - Python 3.14 syntax such as `except TypeError, ValueError:` (PEP 758) is intentional and produced by Ruff; do not "fix" it.
