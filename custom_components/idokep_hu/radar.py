@@ -7,6 +7,7 @@ import datetime as dt
 from io import BytesIO
 from typing import TYPE_CHECKING
 
+from aioidokep import IdokepError, IdokepRateLimitError
 from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -14,7 +15,6 @@ from homeassistant.helpers.singleton import singleton
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
-from .api import IdokepApiClientError, IdokepApiClientRateLimitError, async_get_bytes
 from .const import (
     LOGGER,
     RADAR_FRAMES_PER_SECOND,
@@ -25,6 +25,7 @@ from .const import (
     RADAR_SQUEEZED_SIZE,
     RADAR_VIDEO_URL,
 )
+from .website import async_get_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -164,8 +165,8 @@ class _CachedResource[T]:
         delay = _RETRY_INTERVAL
         try:
             self._value = await self._fetch()
-        except (IdokepApiClientError, RadarError) as err:
-            if isinstance(err, IdokepApiClientRateLimitError):
+        except (IdokepError, RadarError) as err:
+            if isinstance(err, IdokepRateLimitError):
                 seconds = err.retry_after or RADAR_REFRESH_INTERVAL.total_seconds()
                 delay = dt.timedelta(
                     seconds=min(seconds, _MAX_RETRY_AFTER.total_seconds())

@@ -7,16 +7,20 @@ import datetime as dt
 import math
 from typing import TYPE_CHECKING, NoReturn
 
+from aioidokep import (
+    BUDAPEST_TZ,
+    IdokepConnectionError,
+    IdokepError,
+    IdokepLocationNotFoundError,
+    IdokepParseError,
+    IdokepRateLimitError,
+    location_matches,
+    resolved_location,
+)
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientError,
-    IdokepApiClientRateLimitError,
-    Page,
-)
 from .const import (
     CONF_LOCATION,
     DAILY_MAX_AGE,
@@ -27,15 +31,6 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .models import WeatherData
-from .parser import (
-    BUDAPEST_TZ,
-    IdokepLocationNotFoundError,
-    IdokepParseError,
-    location_matches,
-    parse_current,
-    parse_forecast,
-    resolved_location,
-)
 
 try:  # Added in Home Assistant 2026.12
     from homeassistant.helpers.update_coordinator import (  # type: ignore[attr-defined]
@@ -45,13 +40,16 @@ except ImportError:  # pragma: no cover - depends on the installed HA version
     UpdateFailedUnreachable = UpdateFailed
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
+    from aioidokep import (
+        CurrentWeather,
+        DailyWarning,
+        Forecast,
+        IdokepClient,
+        SunTimes,
+    )
     from homeassistant.core import HomeAssistant
 
-    from .api import IdokepApiClient
     from .data import IdokepConfigEntry
-    from .models import CurrentWeather, DailyWarning, Forecast, SunTimes
 
 # The time between two cycles can be slightly shorter than the update interval.
 _INTERVAL_TOLERANCE = dt.timedelta(minutes=1)
@@ -91,7 +89,7 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         self,
         hass: HomeAssistant,
         config_entry: IdokepConfigEntry,
-        client: IdokepApiClient,
+        client: IdokepClient,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -133,19 +131,8 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
             >= FORECAST_REFRESH_INTERVAL - _INTERVAL_TOLERANCE
         )
 
-    async def _async_fetch[T](self, page: Page, parse: Callable[[str], T]) -> T:
-        content = await self.client.async_get_page(page)
-        try:
-            return await self.hass.async_add_executor_job(parse, content)
-        except IdokepParseError:
-            raise
-        except Exception as err:
-            # Unexpected content makes the parser fail in unforeseen ways.
-            msg = f"Unexpected {page} content: {err!r}"
-            raise IdokepParseError(msg) from err
-
     async def _async_fetch_forecast(self) -> Forecast:
-        forecast = await self._async_fetch(Page.FORECAST, parse_forecast)
+        forecast = await self.client.get_forecast(self.location)
         city = forecast["location_name"]
         if not location_matches(self.location, resolved_location(self.location, city)):
             msg = f"Időkép returned {city} instead of {self.location}"
@@ -157,7 +144,7 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         now = dt_util.utcnow()
         due = self._forecast_is_due(now)
         current, forecast = await asyncio.gather(
-            self._async_fetch(Page.CURRENT, parse_current),
+            self.client.get_current(self.location),
             self._async_fetch_forecast() if due else asyncio.sleep(0),
             return_exceptions=True,
         )
@@ -180,14 +167,14 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
 
     def _raise_failure(self, err: BaseException) -> NoReturn:
         placeholders = {"location": self.location}
-        if isinstance(err, IdokepApiClientRateLimitError):
+        if isinstance(err, IdokepRateLimitError):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="rate_limited",
                 translation_placeholders=placeholders,
                 retry_after=_bounded_retry_after(err.retry_after),
             ) from err
-        if isinstance(err, IdokepApiClientCommunicationError):
+        if isinstance(err, IdokepConnectionError):
             raise UpdateFailedUnreachable(
                 translation_domain=DOMAIN,
                 translation_key="cannot_connect",
@@ -231,9 +218,9 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
                 self.forecast_failed = False
                 LOGGER.info("The Időkép forecast for %s is back", self.location)
             return
-        if not isinstance(result, IdokepApiClientError | IdokepParseError):
+        if not isinstance(result, IdokepError):
             raise result
-        if isinstance(result, IdokepApiClientRateLimitError):
+        if isinstance(result, IdokepRateLimitError):
             delay = _bounded_retry_after(result.retry_after)
             self.forecast_retry_after = now + (
                 FORECAST_REFRESH_INTERVAL

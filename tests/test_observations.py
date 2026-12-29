@@ -9,6 +9,10 @@ from collections.abc import Callable
 from unittest.mock import AsyncMock
 
 import pytest
+from aioidokep import (
+    IdokepConnectionError,
+    IdokepRateLimitError,
+)
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -19,10 +23,6 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.idokep_hu.api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-)
 from custom_components.idokep_hu.observations import async_get_observation_coordinator
 
 from .helpers import entity_id
@@ -84,7 +84,7 @@ async def test_observations_change(
     assert hass.states.get(BUDAPEST).attributes["description"] == "köd"
     assert hass.states.get(nearest).state == "fog"
 
-    observations.side_effect = IdokepApiClientCommunicationError("down")
+    observations.side_effect = IdokepConnectionError("down")
     await _refresh(hass)
     assert hass.states.get(BUDAPEST).state == STATE_UNAVAILABLE
     assert hass.states.get(nearest).state == STATE_UNAVAILABLE
@@ -119,7 +119,7 @@ async def test_outage_at_startup(
     hass: HomeAssistant, setup: Callable, observations: AsyncMock
 ) -> None:
     """The rest of the integration works without the map data."""
-    observations.side_effect = IdokepApiClientRateLimitError(60)
+    observations.side_effect = IdokepRateLimitError(60)
     await setup()
     assert hass.states.async_entity_ids("geo_location") == []
     assert hass.states.get("weather.idokep_budapest").state == "cloudy"

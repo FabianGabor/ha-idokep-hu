@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from aioidokep import (
+    IdokepConnectionError,
+    IdokepRateLimitError,
+)
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.idokep_hu.api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-    Page,
-)
+from .conftest import Page
 
 
 async def test_diagnostics(
@@ -48,7 +48,7 @@ async def test_diagnostics(
     assert result["data"]["alerts_complete"] is True
     assert "sunrise" not in result["data"]
 
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("private detail")
+    pages[Page.CURRENT] = IdokepConnectionError("private detail")
     await entry.runtime_data.coordinator.async_refresh()
     result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert "private detail" not in repr(result)
@@ -63,7 +63,7 @@ async def test_diagnostics_without_optional_data(
 ) -> None:
     """Missing parts are left out."""
     pages[Page.CURRENT] = '{"temp": 7}'
-    pages[Page.FORECAST] = IdokepApiClientRateLimitError(60)
+    pages[Page.FORECAST] = IdokepRateLimitError(60)
     entry = await setup_integration()
     result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert result["data"] == {"temperature": 7, "condition": None}

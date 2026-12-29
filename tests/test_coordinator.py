@@ -5,20 +5,18 @@ from __future__ import annotations
 import datetime as dt
 import logging
 from collections.abc import Callable
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
 
 import pytest
+from aioidokep import (
+    IdokepConnectionError,
+    IdokepRateLimitError,
+)
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.idokep_hu import coordinator as coordinator_module
-from custom_components.idokep_hu.api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-    Page,
-)
 from custom_components.idokep_hu.const import (
     DAILY_MAX_AGE,
     DOMAIN,
@@ -31,7 +29,7 @@ from custom_components.idokep_hu.coordinator import (
     location_issue_id,
 )
 
-from .conftest import ENTRY_ID, change, forecast_of, load_fixture
+from .conftest import ENTRY_ID, Page, change, forecast_of, load_fixture
 
 
 @pytest.fixture
@@ -97,7 +95,7 @@ async def test_failed_forecast_keeps_previous_data(
 ) -> None:
     """A failing forecast keeps fresh old data, logs once and retries."""
     previous = coordinator.data["hourly_forecast"]
-    pages[Page.FORECAST] = IdokepApiClientCommunicationError("boom")
+    pages[Page.FORECAST] = IdokepConnectionError("boom")
 
     for _ in range(2):
         freezer.tick(FORECAST_REFRESH_INTERVAL)
@@ -124,7 +122,7 @@ async def test_rate_limited_forecast_waits_for_retry_after(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """A rate-limited forecast is not retried on every coordinator cycle."""
-    pages[Page.FORECAST] = IdokepApiClientRateLimitError(3600)
+    pages[Page.FORECAST] = IdokepRateLimitError(3600)
     freezer.tick(FORECAST_REFRESH_INTERVAL)
     await coordinator.async_refresh()
     assert coordinator.forecast_retry_after == dt.datetime(
@@ -151,7 +149,7 @@ async def test_rate_limited_forecast_without_usable_retry_after(
     retry_after: float | None,
 ) -> None:
     """Without a usable Retry-After the forecast waits for its own interval."""
-    pages[Page.FORECAST] = IdokepApiClientRateLimitError(retry_after)
+    pages[Page.FORECAST] = IdokepRateLimitError(retry_after)
     freezer.tick(FORECAST_REFRESH_INTERVAL)
     await coordinator.async_refresh()
     assert (
@@ -166,7 +164,7 @@ async def test_expired_forecasts_are_dropped(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Each part of the forecast disappears after its own maximum age."""
-    pages[Page.FORECAST] = IdokepApiClientCommunicationError("down")
+    pages[Page.FORECAST] = IdokepConnectionError("down")
     freezer.tick(HOURLY_MAX_AGE)
     await coordinator.async_refresh()
     assert coordinator.data["hourly_forecast"]
@@ -243,8 +241,8 @@ async def test_retry_after_of_the_forecast_survives_a_failed_cycle(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """The forecast is left alone although the current weather failed as well."""
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("down")
-    pages[Page.FORECAST] = IdokepApiClientRateLimitError(7200)
+    pages[Page.CURRENT] = IdokepConnectionError("down")
+    pages[Page.FORECAST] = IdokepRateLimitError(7200)
     freezer.tick(FORECAST_REFRESH_INTERVAL)
     await coordinator.async_refresh()
     _fetched(mock_get_page)
@@ -263,8 +261,8 @@ async def test_wrong_location_is_remembered(
     freezer.tick(FORECAST_REFRESH_INTERVAL)
     await coordinator.async_refresh()
     for error in (
-        IdokepApiClientCommunicationError("down"),
-        IdokepApiClientRateLimitError(3600),
+        IdokepConnectionError("down"),
+        IdokepRateLimitError(3600),
     ):
         pages[Page.FORECAST] = error
         freezer.tick(UPDATE_INTERVAL)
@@ -297,28 +295,13 @@ async def test_unexpected_current_error_propagates(
     assert isinstance(coordinator.last_exception, RuntimeError)
 
 
-async def test_unexpected_parser_exception_is_parse_error(
-    coordinator: IdokepDataUpdateCoordinator,
-    monkeypatch: pytest.MonkeyPatch,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Parser crashes on odd content are treated as parse errors."""
-    monkeypatch.setattr(
-        coordinator_module, "parse_current", Mock(side_effect=TypeError)
-    )
-    freezer.tick(UPDATE_INTERVAL)
-    await coordinator.async_refresh()
-    assert not coordinator.last_update_success
-    assert coordinator.parse_failures == 1
-
-
 async def test_rate_limit(
     coordinator: IdokepDataUpdateCoordinator,
     pages: dict,
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """HTTP 429 fails the update and honours Retry-After."""
-    pages[Page.CURRENT] = IdokepApiClientRateLimitError(600)
+    pages[Page.CURRENT] = IdokepRateLimitError(600)
     freezer.tick(UPDATE_INTERVAL)
     await coordinator.async_refresh()
     assert not coordinator.last_update_success
@@ -332,7 +315,7 @@ async def test_unreachable_then_recovers(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Connection errors make the update fail until the site is back."""
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("down")
+    pages[Page.CURRENT] = IdokepConnectionError("down")
     freezer.tick(UPDATE_INTERVAL)
     await coordinator.async_refresh()
     assert not coordinator.last_update_success

@@ -7,15 +7,15 @@ import json
 from collections.abc import Callable
 
 import pytest
+from aioidokep import IdokepConnectionError
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
 from custom_components.idokep_hu.binary_sensor import storm_expected
 
-from .conftest import change, load_fixture
+from .conftest import Page, change, load_fixture
 from .helpers import entity_id
 
 NOW = dt.datetime(2026, 12, 18, 16, 30, tzinfo=dt.UTC)
@@ -120,7 +120,7 @@ async def test_connectivity_sensor(
     connectivity = entity_id(hass, "binary_sensor", "idokep_connectivity")
     assert hass.states.get(connectivity).state == STATE_ON
 
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("down")
+    pages[Page.CURRENT] = IdokepConnectionError("down")
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
 
@@ -136,7 +136,7 @@ async def test_availability_follows_the_source(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """The storm sensor needs a fresh forecast, the alerts don't."""
-    pages[Page.FORECAST] = IdokepApiClientCommunicationError("down")
+    pages[Page.FORECAST] = IdokepConnectionError("down")
     entry = await setup_integration()
     storm = entity_id(hass, "binary_sensor", "storm_expected_1h")
     assert hass.states.get(storm).state == STATE_UNAVAILABLE
@@ -146,7 +146,7 @@ async def test_availability_follows_the_source(
     await entry.runtime_data.coordinator.async_refresh()
     assert hass.states.get(storm).state == STATE_OFF
 
-    pages[Page.FORECAST] = IdokepApiClientCommunicationError("down")
+    pages[Page.FORECAST] = IdokepConnectionError("down")
     freezer.tick(dt.timedelta(hours=1, minutes=1))
     await entry.runtime_data.coordinator.async_refresh()
     assert hass.states.get(storm).state == STATE_UNAVAILABLE

@@ -6,6 +6,13 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from aioidokep import (
+    API_ALERT_LEVELS,
+    API_ALERT_TYPES,
+    BUDAPEST_TZ,
+    CONDITIONS,
+    map_condition,
+)
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -36,25 +43,19 @@ from .observations import (
     async_get_observation_coordinator,
     nearby_observations,
 )
-from .parser import (
-    API_ALERT_LEVELS,
-    API_ALERT_TYPES,
-    BUDAPEST_TZ,
-    CONDITIONS,
-    map_condition,
-)
 from .stations import IdokepStationCoordinator, preferred_station
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import date, datetime
 
+    from aioidokep import DailyWarning
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
-    from .models import DailyWarning, WeatherData
+    from .models import WeatherData
 
 PARALLEL_UPDATES = 0
 

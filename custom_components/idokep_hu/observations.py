@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import TYPE_CHECKING
 
+from aioidokep import IdokepConnectionError, IdokepParseError, IdokepRateLimitError
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_RADIUS
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -14,11 +15,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance
 
-from .api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-    async_get_bytes,
-)
 from .const import (
     DEFAULT_OBSERVATION_RADIUS,
     DOMAIN,
@@ -27,7 +23,7 @@ from .const import (
     OBSERVATIONS_URL,
 )
 from .models import Observation
-from .parser import IdokepParseError, parse_observations
+from .website import async_get_bytes, parse_observations
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -71,9 +67,9 @@ class IdokepObservationCoordinator(DataUpdateCoordinator[list[Observation]]):
             observations = await self.hass.async_add_executor_job(
                 parse_observations, content
             )
-        except IdokepApiClientRateLimitError as err:
+        except IdokepRateLimitError as err:
             raise UpdateFailed(str(err), retry_after=err.retry_after) from err
-        except (IdokepApiClientCommunicationError, IdokepParseError) as err:
+        except (IdokepConnectionError, IdokepParseError) as err:
             raise UpdateFailed(str(err)) from err
         oldest = dt_util.utcnow() - _MAX_AGE
         return [item for item in observations if item["observed_at"] >= oldest]
