@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
+from aioidokep import Observation
+
 if TYPE_CHECKING:
     import datetime as dt
 
@@ -24,19 +26,6 @@ class WeatherData(TypedDict):
     daily_warnings: NotRequired[list[DailyWarning]]
     daily_warnings_from: NotRequired[str]
     alerts: NotRequired[Alerts]
-
-
-class Observation(TypedDict):
-    """An observation of the Időkép map."""
-
-    observer: str
-    latitude: float
-    longitude: float
-    observed_at: dt.datetime
-    place: str
-    description: str
-    temperature: float | None
-    icon_url: str | None
 
 
 class NearbyObservation(Observation):

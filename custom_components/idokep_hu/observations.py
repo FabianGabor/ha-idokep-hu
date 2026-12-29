@@ -5,28 +5,26 @@ from __future__ import annotations
 import datetime as dt
 from typing import TYPE_CHECKING
 
-from aioidokep import IdokepError
+from aioidokep import IdokepError, Observation
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_RADIUS
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.singleton import singleton
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance
 
+from .client import async_get_client
 from .const import (
     DEFAULT_OBSERVATION_RADIUS,
     DOMAIN,
     LOGGER,
     OBSERVATION_UPDATE_INTERVAL,
-    OBSERVATIONS_URL,
 )
 from .errors import update_failed
-from .models import Observation
-from .website import async_get_bytes, parse_observations
 
 if TYPE_CHECKING:
+    from aioidokep import IdokepClient
     from homeassistant.core import HomeAssistant
 
     from .data import IdokepConfigEntry
@@ -44,7 +42,7 @@ class IdokepObservationCoordinator(DataUpdateCoordinator[list[Observation]]):
     It only polls while an entity listens to it.
     """
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, client: IdokepClient) -> None:
         """Initialize without downloading anything."""
         super().__init__(
             hass,
@@ -58,16 +56,12 @@ class IdokepObservationCoordinator(DataUpdateCoordinator[list[Observation]]):
                 hass, LOGGER, cooldown=10, immediate=True, background=True
             ),
         )
+        self.client = client
         self.data = []
 
     async def _async_update_data(self) -> list[Observation]:
         try:
-            content = await async_get_bytes(
-                async_get_clientsession(self.hass), OBSERVATIONS_URL
-            )
-            observations = await self.hass.async_add_executor_job(
-                parse_observations, content
-            )
+            observations = await self.client.get_observations()
         except IdokepError as err:
             raise update_failed(err) from err
         oldest = dt_util.utcnow() - _MAX_AGE
@@ -80,7 +74,7 @@ def async_get_observation_coordinator(
     hass: HomeAssistant,
 ) -> IdokepObservationCoordinator:
     """Return the coordinator shared by all config entries."""
-    return IdokepObservationCoordinator(hass)
+    return IdokepObservationCoordinator(hass, async_get_client(hass))
 
 
 def observation_area(

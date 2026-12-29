@@ -10,27 +10,25 @@ from typing import TYPE_CHECKING
 from aioidokep import IdokepError, IdokepRateLimitError
 from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.singleton import singleton
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
+from .client import async_get_client
 from .const import (
     LOGGER,
     RADAR_FRAMES_PER_SECOND,
-    RADAR_IMAGE_URL,
     RADAR_MAX_AGE,
     RADAR_REFRESH_INTERVAL,
     RADAR_SIZE,
     RADAR_SQUEEZED_SIZE,
-    RADAR_VIDEO_URL,
 )
 from .retry import retry_delay
-from .website import async_get_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
+    from aioidokep import IdokepClient
     from homeassistant.core import HomeAssistant
 
 _RETRY_INTERVAL = dt.timedelta(minutes=1)
@@ -185,9 +183,10 @@ class _CachedResource[T]:
 class IdokepRadar:
     """The radar covers the whole country, so all locations share one instance."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, client: IdokepClient) -> None:
         """Initialize without downloading anything."""
         self._hass = hass
+        self._client = client
         self._image = _CachedResource(hass, "radar image", self._async_fetch_image)
         self._frames = _CachedResource(hass, "radar video", self._async_fetch_frames)
 
@@ -202,15 +201,11 @@ class IdokepRadar:
         return await self._frames.async_get(max_wait=max_wait)
 
     async def _async_fetch_image(self) -> bytes:
-        image = await async_get_bytes(
-            async_get_clientsession(self._hass), RADAR_IMAGE_URL
-        )
+        image = await self._client.get_radar_image()
         return await self._hass.async_add_executor_job(restore_proportions, image)
 
     async def _async_fetch_frames(self) -> list[bytes]:
-        video = await async_get_bytes(
-            async_get_clientsession(self._hass), RADAR_VIDEO_URL
-        )
+        video = await self._client.get_radar_video()
         return await async_extract_frames(get_ffmpeg_manager(self._hass).binary, video)
 
 
@@ -218,4 +213,4 @@ class IdokepRadar:
 @singleton("idokep_radar")
 def async_get_radar(hass: HomeAssistant) -> IdokepRadar:
     """Return the radar shared by all config entries."""
-    return IdokepRadar(hass)
+    return IdokepRadar(hass, async_get_client(hass))

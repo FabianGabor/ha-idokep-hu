@@ -140,7 +140,7 @@ phenomena:
     description: "Hidegfront"
 ```
 
-A `type` értéke a lenti táblázat szerinti, vagy `cold_front` (hidegfront), illetve `warm_front` (melegfront). Az ismeretlen jelenségek típusa `general`.
+A `type` az Időkép ikonjából származik: `wind` (szeles nap), `rain` (sok eső), `fog` (köd), `cold_front` (hidegfront) vagy `warm_front` (melegfront). Minden más jelenség típusa `general`, amíg az ikonját nem ismerjük; az új ikon nevét a napló egyszer kiírja.
 
 ## Riasztástípusok
 
@@ -262,6 +262,6 @@ entities:
 
 ## Technikai megvalósítás
 
-- A `parser.py` tiszta függvényekkel dolgozza fel a `current_weather` választ, Home Assistant-importok nélkül. Egy típus pillanatnyi és mai riasztása egy riasztásnak számít, a magasabb szinttel.
+- A `current_weather` választ az [aioidokep](https://github.com/FabianGabor/aioidokep) csomag dolgozza fel tiszta függvényekkel, Home Assistant-importok nélkül. Egy típus pillanatnyi és mai riasztása egy riasztásnak számít, a magasabb szinttel.
 - A `binary_sensor.py` az `EntityDescription` segítségével írja le a riasztási szenzorokat. Az adatbázis méretének csökkentése érdekében a riasztások `alerts` és `alert_text` attribútuma, valamint a jelenségszenzorok `phenomena` attribútuma (`sensor.py`) nem kerül a recorderbe (`_unrecorded_attributes`).
-- Tesztek: `tests/test_parser.py` (feldolgozás) és `tests/test_binary_sensor.py` (entitásállapotok és attribútumok).
+- Tesztek: az aioidokep `tests/test_parser.py` fájlja (feldolgozás) és `tests/test_binary_sensor.py` (entitásállapotok és attribútumok).

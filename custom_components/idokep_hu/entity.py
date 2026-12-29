@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from aioidokep import normalize_location
+from aioidokep import location_page_url, normalize_location
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -12,7 +12,6 @@ from slugify import slugify
 
 from .const import ATTRIBUTION, CONF_LOCATION, DOMAIN, NAME
 from .coordinator import IdokepDataUpdateCoordinator
-from .website import location_page_url
 
 if TYPE_CHECKING:
     from .data import IdokepConfigEntry

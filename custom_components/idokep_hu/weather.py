@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import TYPE_CHECKING, Any
 
+from aioidokep import BUDAPEST_TZ
 from homeassistant.components.weather import (
     ATTR_CONDITION_CLEAR_NIGHT,
     ATTR_CONDITION_SUNNY,
@@ -53,7 +54,10 @@ def to_forecast(
         return None
     forecasts: list[Forecast] = []
     for item in items:
-        forecast = Forecast(datetime=item["datetime"])
+        time = item["datetime"]
+        if isinstance(time, dt.datetime):
+            time = time.astimezone(BUDAPEST_TZ).isoformat()
+        forecast = Forecast(datetime=time)
         for key, target in _FORECAST_KEYS.items():
             if (value := item.get(key)) is not None:
                 forecast[target] = value  # type: ignore[literal-required]
@@ -116,7 +120,7 @@ class IdokepWeatherEntity(
     def _next_hour_probability(self) -> int | None:
         cutoff = dt_util.utcnow() - dt.timedelta(hours=1)
         for item in self.coordinator.data.get("hourly_forecast") or []:
-            if dt.datetime.fromisoformat(item["datetime"]) > cutoff:
+            if item["datetime"] > cutoff:
                 return item["precipitation_probability"]
         return None
 

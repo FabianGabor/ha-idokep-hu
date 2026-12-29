@@ -12,6 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import web
+from aioidokep import IdokepClient
+from aioidokep.website import RADAR_IMAGE_URL, RADAR_VIDEO_URL
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.camera import async_get_image
 from homeassistant.components.camera.const import DATA_COMPONENT
@@ -23,7 +25,6 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.idokep_hu.const import RADAR_IMAGE_URL, RADAR_VIDEO_URL
 from custom_components.idokep_hu.radar import (
     RadarError,
     async_extract_frames,
@@ -262,13 +263,11 @@ async def test_slow_download_is_shared(
     radar = async_get_radar(hass)
     release = asyncio.Event()
 
-    async def _slow(*_args: object) -> bytes:
+    async def _slow() -> bytes:
         await release.wait()
         return JPEG
 
-    with patch(
-        "custom_components.idokep_hu.radar.async_get_bytes", side_effect=_slow
-    ) as (get_bytes):
+    with patch.object(IdokepClient, "get_radar_image", side_effect=_slow) as get_image:
         first = asyncio.create_task(radar.async_get_image())
         await asyncio.sleep(0)
         first.cancel()
@@ -276,7 +275,7 @@ async def test_slow_download_is_shared(
         await asyncio.sleep(0)
         release.set()
         assert await second == JPEG
-        get_bytes.assert_called_once()
+        get_image.assert_called_once()
 
         release.clear()
         freezer.tick(dt.timedelta(minutes=5))

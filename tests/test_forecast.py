@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import datetime as dt
 
-from aioidokep.parser import parse_forecast
+from aioidokep.weather import parse_forecast
 
 from custom_components.idokep_hu.forecast import ForecastCache
 

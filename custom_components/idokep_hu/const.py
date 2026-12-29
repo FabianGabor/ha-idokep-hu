@@ -32,8 +32,6 @@ HOURLY_MAX_AGE = timedelta(hours=1)
 DAILY_MAX_AGE = timedelta(hours=26)
 
 # The radar is only downloaded while it is viewed; Időkép renews it every 5 minutes.
-RADAR_IMAGE_URL = "https://www.idokep.hu/radar/radar0.jpg"
-RADAR_VIDEO_URL = "https://cdn.idokep.hu/radar/radar.mp4"
 # Időkép squeezes the still image; the video shows the same area undistorted.
 RADAR_SQUEEZED_SIZE = (840, 626)
 RADAR_SIZE = (970, 648)
@@ -41,6 +39,4 @@ RADAR_REFRESH_INTERVAL = timedelta(minutes=5)
 RADAR_MAX_AGE = timedelta(minutes=30)
 RADAR_FRAMES_PER_SECOND = 5
 
-# Observations of the last hour or so on the Időkép map, all of Hungary in one file.
-OBSERVATIONS_URL = "https://www.idokep.hu/terkep/hu/idokep_data.json"
 DEFAULT_OBSERVATION_RADIUS = 80_000
