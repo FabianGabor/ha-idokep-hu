@@ -38,11 +38,7 @@ def test_storm_expected(
     offset: dt.timedelta, condition: str | None, *, expected: bool | None
 ) -> None:
     """Only thunderstorms within the next hour turn the sensor on."""
-    data = {
-        "hourly_forecast": [
-            {"datetime": (NOW + offset).isoformat(), "condition": condition}
-        ]
-    }
+    data = {"hourly_forecast": [{"datetime": NOW + offset, "condition": condition}]}
     assert storm_expected(data, NOW) is expected
 
 

@@ -10,8 +10,9 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aioidokep import CurrentWeather, Forecast, IdokepClient
-from aioidokep.parser import parse_current, parse_forecast
+from aioidokep import CurrentWeather, Forecast, IdokepClient, Observation
+from aioidokep.weather import parse_current, parse_forecast
+from aioidokep.website import parse_observations
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -77,10 +78,12 @@ def mock_ffmpeg_version() -> Generator[None]:
 @pytest.fixture(autouse=True)
 def observations() -> Generator[AsyncMock]:
     """Serve the Időkép map data (an exception can be set per test)."""
-    with patch(
-        "custom_components.idokep_hu.observations.async_get_bytes",
-        AsyncMock(return_value=load_fixture("observations.json").encode()),
-    ) as mock:
+    mock = AsyncMock(return_value=load_fixture("observations.json").encode())
+
+    async def _get_observations(_: IdokepClient) -> list[Observation]:
+        return parse_observations(await mock())
+
+    with patch.object(IdokepClient, "get_observations", _get_observations):
         yield mock
 
 

@@ -43,9 +43,7 @@ def storm_expected(data: WeatherData, now: dt.datetime | None = None) -> bool | 
     conditions = [
         item["condition"]
         for item in data["hourly_forecast"]
-        if now - _ONE_HOUR
-        < dt.datetime.fromisoformat(item["datetime"])
-        <= now + _ONE_HOUR
+        if now - _ONE_HOUR < item["datetime"] <= now + _ONE_HOUR
     ]
     if STORM_CONDITIONS.intersection(conditions):
         return True

@@ -4,8 +4,7 @@ HACS custom integration (`domain: idokep_hu`) that reads the weather of Hungaria
 
 ## Architecture (`custom_components/idokep_hu/`)
 
-- The API client is the package [aioidokep](https://github.com/FabianGabor/aioidokep): download, parsers, sky and condition tables, location names, errors. Fix problems of the API there, release it, then raise the pinned version in `manifest.json` and `pyproject.toml` together (and `uv.lock`).
-- `website.py`: links to idokep.hu, and the download (with browser-like headers, others are refused) and parser of the radar and map files. Parse only via `hass.async_add_executor_job`.
+- The API client is the package [aioidokep](https://github.com/FabianGabor/aioidokep): download, parsers, links to idokep.hu, the files of the radar and the map (with browser-like headers, others are refused), sky and condition tables, location names, errors. Fix problems of the API there, release it, then raise the pinned version in `manifest.json` and `pyproject.toml` together (and `uv.lock`).
 - `models.py`: `TypedDict`s of the coordinators' data; those of the API responses are in aioidokep.
 - `coordinator.py`: one `DataUpdateCoordinator` per config entry. Fetches `current_weather` every 15 min (required: temperature, sky, alert levels) and `weather` every 30 min (hourly and daily forecast, phenomena, sun times); intervals and maximum ages live in `const.py`. A failed forecast keeps the previous hours for at most 1 h and the days for 26 h. Raises translated `UpdateFailed`; creates a Repairs issue when Időkép does not know the location.
 - `client.py`: the one `IdokepClient` that everything shares; pass it to coordinators.
@@ -48,7 +47,7 @@ CI: `ci.yml` (lint, mypy and pytest on every PR), `validate.yml` (Hassfest + HAC
 
 - Never change entity `unique_id` formats (`{entry_id}_{description.key}`, weather `weather_unique_id()`), default entity IDs, config entry data (`{"location": ...}`, and `takeover_from` during a takeover), station subentry data or `VERSION = 1` without an `async_migrate_entry` plan.
 - No blocking I/O or parsing in the event loop. No new `aiohttp.ClientSession`; use `async_get_clientsession(hass)`.
-- Keep `website.py` free of Home Assistant imports.
+- No downloads or parsers in the integration; they belong to aioidokep.
 - Do not poll more often than the intervals above; the API is unofficial and belongs to an app with ads.
 - Parser failures must raise `IdokepParseError` or degrade to `None`, never publish wrong data (wrong day, wrong location).
 - Never parse HTML, and never guess what the API lacks: leave it out.

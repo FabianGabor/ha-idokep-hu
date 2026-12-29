@@ -73,7 +73,7 @@ class ForecastCache:
             data["hourly_forecast"] = [
                 item
                 for item in forecast["hourly_forecast"]
-                if dt.datetime.fromisoformat(item["datetime"]) > cutoff
+                if item["datetime"] > cutoff
             ]
         if _is_fresh(self.daily_fetched_at, DAILY_MAX_AGE, now):
             self._add_days(data, forecast, now)

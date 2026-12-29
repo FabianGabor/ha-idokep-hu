@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
 
 import pytest
+from aioidokep import CONDITIONS
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components import weather
 from homeassistant.components.weather import (
     DOMAIN as WEATHER_DOMAIN,
 )
@@ -67,6 +70,7 @@ async def test_forecasts(hass: HomeAssistant, setup_integration: Callable) -> No
     )
     assert len(daily[entity_id]["forecast"]) == 21
     assert len(hourly[entity_id]["forecast"]) == 37
+    assert hourly[entity_id]["forecast"][0]["datetime"] == "2026-12-18T17:00:00+01:00"
     assert hourly[entity_id]["forecast"][0]["wind_bearing"] == 190
     assert all("wind_speed" in hour for hour in hourly[entity_id]["forecast"])
     assert hourly[entity_id]["forecast"][0]["wind_speed"] == 12
@@ -131,3 +135,27 @@ def test_to_forecast_drops_missing_values() -> None:
     assert to_forecast(
         [{"datetime": "2026-12-18", "temperature": 1, "condition": None}]
     ) == [{"datetime": "2026-12-18", "native_temperature": 1}]
+
+
+def test_to_forecast_in_the_repeated_hour() -> None:
+    """The hour that repeats in October keeps its two different offsets."""
+    hours = [
+        {"datetime": dt.datetime(2026, 10, 25, hour, tzinfo=dt.UTC)}
+        for hour in range(3)
+    ]
+    assert to_forecast(hours) == [
+        {"datetime": "2026-10-25T02:00:00+02:00"},
+        {"datetime": "2026-10-25T02:00:00+01:00"},
+        {"datetime": "2026-10-25T03:00:00+01:00"},
+    ]
+
+
+def test_condition_map_values_are_valid() -> None:
+    """Every mapped condition is a valid Home Assistant weather condition."""
+    valid = {
+        value
+        for name, value in vars(weather).items()
+        if name.startswith("ATTR_CONDITION_") and name != "ATTR_CONDITION_CLASS"
+    }
+    assert len(valid) > 10
+    assert set(CONDITIONS) <= valid

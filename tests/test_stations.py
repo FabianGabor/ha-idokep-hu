@@ -16,7 +16,7 @@ from aioidokep import (
     IdokepRateLimitError,
     Station,
 )
-from aioidokep.parser import parse_station
+from aioidokep.station import parse_station
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,

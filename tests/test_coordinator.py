@@ -77,8 +77,8 @@ async def test_stale_forecast_items_are_dropped(
         dt.datetime.now(dt.UTC)
     )
     await coordinator.async_refresh()
-    assert coordinator.data["hourly_forecast"][0]["datetime"] == (
-        "2026-12-18T23:00:00+01:00"
+    assert coordinator.data["hourly_forecast"][0]["datetime"] == dt.datetime(
+        2026, 12, 18, 22, tzinfo=dt.UTC
     )
 
     freezer.move_to("2026-12-18T23:05:00+00:00")

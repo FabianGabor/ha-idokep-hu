@@ -9,6 +9,7 @@ from aioidokep import (
     MAX_MEASUREMENT_AGE,
     IdokepError,
     StationData,
+    station_page_url,
 )
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
@@ -31,7 +32,6 @@ from .const import (
     SUBENTRY_STATION,
 )
 from .errors import update_failed
-from .website import station_page_url
 
 if TYPE_CHECKING:
     from aioidokep import IdokepClient, Station
