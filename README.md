@@ -140,7 +140,7 @@ Egy helyszínhez az Időkép felhasználóinak időjárás-állomásait is felve
 
 Egy helyszínhez több állomás is tartozhat, és az állomásnak nem kell a településen lennie. Törölni ugyanitt, az állomás **⋮** menüjében tudod.
 
-Ha több állomást adsz hozzá, a helyszín *Mért…* szenzorai automatikusan átváltanak a következőre, amikor egy állomásnak már nincs 1 óránál frissebb adata. Alapból a hozzáadás sorrendje számít. Ha mást szeretnél, az állomásnál válaszd a **Sorrend módosítása** lehetőséget, és add meg, hányadik legyen az állomás.
+Ha több állomást adsz hozzá, a helyszín közös mérési szenzorai automatikusan átváltanak a következőre, amikor egy állomásnak már nincs 1 óránál frissebb adata. Alapból a hozzáadás sorrendje számít. Ha mást szeretnél, az állomásnál válaszd a **Sorrend módosítása** lehetőséget, és add meg, hányadik legyen az állomás.
 
 ### Észlelések területe
 
@@ -212,7 +212,7 @@ Minden hozzáadott állomás külön „Időkép <hely> (<felhasználónév>)”
 
 Az 1 óránál régebbi mérés nem jelenik meg: ha az állomás leáll, a szenzorai „nem elérhető” állapotba kerülnek, az *Utolsó mérés* pedig mutatja, mikor küldött adatot utoljára (legfeljebb egy napra visszamenőleg).
 
-Legalább két állomásnál a helyszín „Időkép <település>” eszközén közös szenzorok is létrejönnek: *Mért hőmérséklet*, *Mért páratartalom*, *Mért légnyomás*, *Mért szélirány*, *Mért szélerő*, *Mért széllökés*, *Mért csapadékintenzitás* és *Mért 24 órás csapadék*. Mindegyik a sorrendben az első olyan állomás értékét mutatja, amelyiknek 1 óránál frissebb mérése van, ezért a különböző értékek más-más állomásról is származhatnak. A `station` attribútum mutatja, melyikről. Ha az előrébb álló állomás újra küld adatot, a szenzor visszavált rá. Egy-egy sikertelen lekérdezés miatt nem vált. Ha csak egy állomás marad, a közös szenzorok törlődnek.
+Legalább két állomásnál a helyszín „Időkép <település>” eszközén közös szenzorok is létrejönnek: *Mért hőmérséklet*, *Páratartalom*, *Légnyomás*, *Szélirány*, *Szélerő*, *Széllökés*, *Csapadékintenzitás* és *24 órás csapadék*. A „mért” szó csak a hőmérsékletnél szerepel, mert ott az Időkép saját, *Hőmérséklet* nevű értékétől különbözteti meg az állomásokét. Mindegyik közös szenzor a sorrendben az első olyan állomás értékét mutatja, amelyiknek 1 óránál frissebb mérése van, ezért a különböző értékek más-más állomásról is származhatnak. A `station` attribútum mutatja, melyikről. Ha az előrébb álló állomás újra küld adatot, a szenzor visszavált rá. Egy-egy sikertelen lekérdezés miatt nem vált. Ha csak egy állomás marad, a közös szenzorok törlődnek.
 
 ### Észlelések (térkép)
 

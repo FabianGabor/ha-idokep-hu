@@ -70,7 +70,7 @@
         },
         "reconfigure": {
           "title": "Order of the station",
-          "description": "If the location has several stations, the “Measured…” sensors show the value of the first station in the order that has fresh data. Station: {station}",
+          "description": "If the location has several stations, the location's common measurement sensors show the value of the first station in the order that has fresh data. Station: {station}",
           "data": {
             "priority": "Position"
           },
@@ -464,25 +464,25 @@
         "name": "Measured temperature"
       },
       "measured_pressure": {
-        "name": "Measured pressure"
+        "name": "Pressure"
       },
       "measured_humidity": {
-        "name": "Measured humidity"
+        "name": "Humidity"
       },
       "measured_wind_bearing": {
-        "name": "Measured wind direction"
+        "name": "Wind direction"
       },
       "measured_wind_speed": {
-        "name": "Measured wind speed"
+        "name": "Wind speed"
       },
       "measured_wind_gust": {
-        "name": "Measured wind gust"
+        "name": "Wind gust"
       },
       "measured_precipitation_intensity": {
-        "name": "Measured precipitation intensity"
+        "name": "Precipitation intensity"
       },
       "measured_precipitation_24h": {
-        "name": "Measured 24-hour precipitation"
+        "name": "24-hour precipitation"
       }
     },
     "binary_sensor": {

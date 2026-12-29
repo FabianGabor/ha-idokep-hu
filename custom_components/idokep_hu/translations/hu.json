@@ -70,7 +70,7 @@
         },
         "reconfigure": {
           "title": "Az állomás sorrendje",
-          "description": "Ha a helyszínhez több állomás tartozik, a „Mért…” szenzorok a sorrendben az első olyan állomás értékét mutatják, amelyiknek van friss adata. Állomás: {station}",
+          "description": "Ha a helyszínhez több állomás tartozik, a helyszín közös mérési szenzorai a sorrendben az első olyan állomás értékét mutatják, amelyiknek van friss adata. Állomás: {station}",
           "data": {
             "priority": "Sorszám"
           },
@@ -464,25 +464,25 @@
         "name": "Mért hőmérséklet"
       },
       "measured_pressure": {
-        "name": "Mért légnyomás"
+        "name": "Légnyomás"
       },
       "measured_humidity": {
-        "name": "Mért páratartalom"
+        "name": "Páratartalom"
       },
       "measured_wind_bearing": {
-        "name": "Mért szélirány"
+        "name": "Szélirány"
       },
       "measured_wind_speed": {
-        "name": "Mért szélerő"
+        "name": "Szélerő"
       },
       "measured_wind_gust": {
-        "name": "Mért széllökés"
+        "name": "Széllökés"
       },
       "measured_precipitation_intensity": {
-        "name": "Mért csapadékintenzitás"
+        "name": "Csapadékintenzitás"
       },
       "measured_precipitation_24h": {
-        "name": "Mért 24 órás csapadék"
+        "name": "24 órás csapadék"
       }
     },
     "binary_sensor": {
