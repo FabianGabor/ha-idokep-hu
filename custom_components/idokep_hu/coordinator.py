@@ -14,7 +14,9 @@ from aioidokep import (
     location_matches,
     resolved_location,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
@@ -27,7 +29,7 @@ from .const import (
 )
 from .errors import update_failed
 from .forecast import ForecastCache
-from .models import WeatherData
+from .models import SavedToday, WeatherData
 from .retry import retry_delay
 
 if TYPE_CHECKING:
@@ -40,6 +42,7 @@ if TYPE_CHECKING:
 
     from .data import IdokepConfigEntry
 
+_SAVE_DELAY = 1
 # The time between two cycles can be slightly shorter than the update interval.
 _INTERVAL_TOLERANCE = dt.timedelta(minutes=1)
 
@@ -47,6 +50,11 @@ _INTERVAL_TOLERANCE = dt.timedelta(minutes=1)
 def location_issue_id(entry_id: str) -> str:
     """Return the repair issue id for a location Időkép does not know."""
     return f"location_not_found_{entry_id}"
+
+
+def today_store(hass: HomeAssistant, entry_id: str) -> Store[SavedToday]:
+    """Return the storage of what Időkép drops during the day."""
+    return Store(hass, 1, f"{DOMAIN}.today.{entry_id}")
 
 
 class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
@@ -77,6 +85,8 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         )
         self.client = client
         self.forecast = ForecastCache()
+        self._store = today_store(hass, config_entry.entry_id)
+        self._saved_today: SavedToday | None = None
         self.forecast_retry_after: dt.datetime | None = None
         self.forecast_failed = False
         self.parse_failures = 0
@@ -87,6 +97,32 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
     def location(self) -> str:
         """Return the configured location."""
         return str(self.config_entry.data[CONF_LOCATION])
+
+    async def async_restore(self) -> None:
+        """Load what was saved earlier today, before the first refresh."""
+        try:
+            if saved := await self._store.async_load():
+                self.forecast.restore_today(saved, self.location, dt_util.utcnow())
+                self._saved_today = saved
+        # An unreadable file or one of another version must not stop the setup.
+        except (
+            HomeAssistantError,
+            NotImplementedError,
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as err:
+            LOGGER.warning(
+                "Could not load the stored data of today for %s: %s", self.location, err
+            )
+
+    def _save_today(self, now: dt.datetime) -> None:
+        today = self.forecast.export_today(self.location, now)
+        if today is not None and today != self._saved_today:
+            self._saved_today = today
+            # Written in the background, and at the latest when HA stops.
+            self._store.async_delay_save(lambda: today, _SAVE_DELAY)
 
     def _forecast_is_due(self, now: dt.datetime) -> bool:
         if self.forecast_retry_after is not None and now < self.forecast_retry_after:
@@ -153,7 +189,9 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
         ir.async_delete_issue(
             self.hass, DOMAIN, location_issue_id(self.config_entry.entry_id)
         )
-        return self._merge(current, now)
+        data = self._merge(current, now)
+        self._save_today(now)
+        return data
 
     def _raise_failure(self, err: BaseException) -> NoReturn:
         if not isinstance(err, IdokepError):
