@@ -92,7 +92,7 @@ rules:
   # Platinum
   async-dependency:
     status: done
-    comment: The built-in API client is asynchronous; there is no other dependency.
+    comment: The API client (aioidokep) is asynchronous; there is no other dependency.
   inject-websession: done
   strict-typing:
     status: done

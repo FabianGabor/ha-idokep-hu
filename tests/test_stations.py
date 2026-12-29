@@ -38,6 +38,7 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
 )
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
+from custom_components.idokep_hu.client import async_get_client
 from custom_components.idokep_hu.const import DOMAIN, STATION_UPDATE_INTERVAL
 from custom_components.idokep_hu.observations import async_get_observation_coordinator
 from custom_components.idokep_hu.stations import (
@@ -185,6 +186,14 @@ async def test_station_sensors(
     assert device.name == "Időkép Csesztreg (vorylacu)"
     assert device.configuration_url == "https://www.idokep.hu/automata/vorylacu"
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_one_client_is_shared(hass: HomeAssistant, setup: Callable) -> None:
+    """The stations use the client of the location."""
+    entry = await setup()
+    client = async_get_client(hass)
+    assert _coordinator(entry).client is client
+    assert entry.runtime_data.coordinator.client is client
 
 
 async def test_only_measured_values_have_a_sensor(

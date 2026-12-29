@@ -15,7 +15,7 @@ from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
-from .entity import IdokepEntity
+from .entity import IdokepDescribedEntity
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
     from .models import WeatherData
 
@@ -167,23 +166,13 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class IdokepBinarySensor(IdokepEntity, BinarySensorEntity):
+class IdokepBinarySensor(
+    IdokepDescribedEntity[IdokepBinarySensorEntityDescription], BinarySensorEntity
+):
     """Időkép alert/forecast binary sensor."""
 
     entity_description: IdokepBinarySensorEntityDescription
     _unrecorded_attributes = frozenset({"alerts", "alert_text"})
-
-    def __init__(
-        self,
-        coordinator: IdokepDataUpdateCoordinator,
-        entity_description: BinarySensorEntityDescription,
-    ) -> None:
-        """Initialize the binary sensor."""
-        super().__init__(coordinator)
-        self.entity_description = entity_description  # type: ignore[assignment]
-        self._attr_unique_id = (
-            f"{coordinator.config_entry.entry_id}_{entity_description.key}"
-        )
 
     @property
     def available(self) -> bool:
@@ -206,8 +195,12 @@ class IdokepBinarySensor(IdokepEntity, BinarySensorEntity):
         return attrs_fn(self.coordinator.data)
 
 
-class IdokepConnectivityBinarySensor(IdokepBinarySensor):
+class IdokepConnectivityBinarySensor(
+    IdokepDescribedEntity[BinarySensorEntityDescription], BinarySensorEntity
+):
     """Reports whether the last update from Időkép succeeded."""
+
+    entity_description: BinarySensorEntityDescription
 
     @property
     def available(self) -> bool:
@@ -218,8 +211,3 @@ class IdokepConnectivityBinarySensor(IdokepBinarySensor):
     def is_on(self) -> bool:
         """Return True if the last update succeeded."""
         return self.coordinator.last_update_success
-
-    @property
-    def extra_state_attributes(self) -> None:
-        """No attributes."""
-        return None

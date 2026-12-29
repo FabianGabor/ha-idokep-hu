@@ -7,7 +7,6 @@ from urllib.parse import unquote
 
 from aioidokep import (
     MAX_MEASUREMENT_AGE,
-    IdokepClient,
     IdokepError,
     StationData,
 )
@@ -17,7 +16,6 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -36,7 +34,7 @@ from .errors import update_failed
 from .website import station_page_url
 
 if TYPE_CHECKING:
-    from aioidokep import Station
+    from aioidokep import IdokepClient, Station
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
@@ -50,11 +48,6 @@ def station_user(text: str) -> str:
         return text
     path = text.partition("?")[0].partition("#")[0].rstrip("/")
     return unquote(path.rpartition("/")[2]).strip()
-
-
-async def async_fetch_station(hass: HomeAssistant, user: str) -> Station:
-    """Download and parse the measurements of a user's station."""
-    return await IdokepClient(async_get_clientsession(hass)).get_station(user)
 
 
 def _coordinator_name(subentry: ConfigSubentry) -> str:
@@ -92,6 +85,7 @@ class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
         self,
         hass: HomeAssistant,
         entry: IdokepConfigEntry,
+        client: IdokepClient,
         subentry: ConfigSubentry,
     ) -> None:
         """Initialize without downloading anything."""
@@ -103,6 +97,7 @@ class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
             update_interval=STATION_UPDATE_INTERVAL,
             always_update=False,
         )
+        self.client = client
         self.subentry = subentry
         self.data = {"measured_at": None, "measurements": {}, "times": {}}
         self.answered = False
@@ -135,9 +130,7 @@ class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
 
     async def _async_fetch(self) -> Station:
         try:
-            station = await async_fetch_station(
-                self.hass, self.subentry.data[CONF_USER]
-            )
+            station = await self.client.get_station(self.subentry.data[CONF_USER])
         except IdokepError as err:
             raise update_failed(err, self.subentry.title) from err
         if station["station_id"] != self.subentry.unique_id:
@@ -170,11 +163,11 @@ def preferred_station(
 
 
 def create_station_coordinators(
-    hass: HomeAssistant, entry: IdokepConfigEntry
+    hass: HomeAssistant, entry: IdokepConfigEntry, client: IdokepClient
 ) -> dict[str, IdokepStationCoordinator]:
     """Return a coordinator for each station of the entry, the preferred one first."""
     return {
-        subentry.subentry_id: IdokepStationCoordinator(hass, entry, subentry)
+        subentry.subentry_id: IdokepStationCoordinator(hass, entry, client, subentry)
         for subentry in _stations_in_order(entry)
     }
 
