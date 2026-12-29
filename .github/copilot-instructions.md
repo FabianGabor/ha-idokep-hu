@@ -8,6 +8,7 @@ HACS custom integration (`domain: idokep_hu`) that reads the weather of Hungaria
 - `website.py`: links to idokep.hu, and the download (with browser-like headers, others are refused) and parser of the radar and map files. Parse only via `hass.async_add_executor_job`.
 - `models.py`: `TypedDict`s of the coordinators' data; those of the API responses are in aioidokep.
 - `coordinator.py`: one `DataUpdateCoordinator` per config entry. Fetches `current_weather` every 15 min (required: temperature, sky, alert levels) and `weather` every 30 min (hourly and daily forecast, phenomena, sun times); intervals and maximum ages live in `const.py`. A failed forecast keeps the previous hours for at most 1 h and the days for 26 h. Raises translated `UpdateFailed`; creates a Repairs issue when Időkép does not know the location.
+- `forecast.py`: `ForecastCache` holds the last forecast of a location, applies the maximum ages and keeps what Időkép drops during the day; `coordinator.py` only downloads and handles errors.
 - `errors.py`: turns the errors of aioidokep into translated `UpdateFailed`s for every coordinator.
 - `retry.py`: the delay after HTTP 429 (`Retry-After` between 5 minutes and a day), used by every periodic or on-demand download after the setup.
 - `weather.py`, `sensor.py`, `binary_sensor.py`: `CoordinatorEntity` subclasses via `entity.py`, `EntityDescription` + `value_fn`, `has_entity_name`, `translation_key`, `PARALLEL_UPDATES = 0`.

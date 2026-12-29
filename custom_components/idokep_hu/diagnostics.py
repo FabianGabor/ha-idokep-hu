@@ -58,7 +58,7 @@ async def async_get_config_entry_diagnostics(
             "parse_failures": coordinator.parse_failures,
             "forecast_failed": coordinator.forecast_failed,
             "forecast_retry_after": _iso(coordinator.forecast_retry_after),
-            "forecast_fetched_at": _iso(coordinator.forecast_fetched_at),
+            "forecast_fetched_at": _iso(coordinator.forecast.fetched_at),
         },
         "stations": [
             {
