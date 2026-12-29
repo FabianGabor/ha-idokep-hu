@@ -12,6 +12,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from aioidokep import location_matches
 from homeassistant.config_entries import (
     ConfigEntryDisabler,
     ConfigSubentryDataWithId,
@@ -26,7 +27,6 @@ from homeassistant.loader import IntegrationNotFound, async_get_integration
 
 from .const import CONF_LOCATION, CONF_TAKEOVER_FROM, DOMAIN, LOGGER
 from .entity import location_unique_id
-from .parser import location_matches
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry

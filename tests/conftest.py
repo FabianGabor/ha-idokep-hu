@@ -2,35 +2,55 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncGenerator, Callable, Generator
+from enum import StrEnum
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aioidokep import CurrentWeather, Forecast, IdokepClient, Observation
+from aioidokep.weather import parse_current, parse_forecast
+from aioidokep.website import parse_observations
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.idokep_hu.api import Page
 from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.observations import async_get_observation_coordinator
 
 FIXTURES = Path(__file__).parent / "fixtures"
-# Time the HTML fixtures were captured (Europe/Budapest is UTC+1 in December).
+# Time the fixtures were captured (Europe/Budapest is UTC+1 in December).
 FROZEN_TIME = "2026-12-18T16:30:00+00:00"
 ENTRY_ID = "01TESTENTRYID"
 
+
+class Page(StrEnum):
+    """Responses of the API for a location."""
+
+    CURRENT = "current"
+    FORECAST = "forecast"
+
+
 PAGE_FIXTURES: dict[Page, str] = {
-    Page.CURRENT: "current_budapest.html",
-    Page.HOURLY: "hourly_budapest.html",
-    Page.DAILY: "daily_budapest.html",
-    Page.ALERTS: "alerts_budapest.json",
-    Page.WIND: "wind_budapest.json",
+    Page.CURRENT: "current_budapest.json",
+    Page.FORECAST: "forecast_budapest.json",
 }
 
 
 def load_fixture(name: str) -> str:
     """Return the content of a fixture file."""
     return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def change(content: str, **changes: Any) -> str:
+    """Return a JSON response with other top-level values."""
+    return json.dumps({**json.loads(content), **changes})
+
+
+def forecast_of(city: str) -> str:
+    """Return the forecast fixture as the response for another place."""
+    return change(load_fixture("forecast_budapest.json"), today={"city": city})
 
 
 @pytest.fixture(autouse=True)
@@ -58,10 +78,12 @@ def mock_ffmpeg_version() -> Generator[None]:
 @pytest.fixture(autouse=True)
 def observations() -> Generator[AsyncMock]:
     """Serve the Időkép map data (an exception can be set per test)."""
-    with patch(
-        "custom_components.idokep_hu.observations.async_get_bytes",
-        AsyncMock(return_value=load_fixture("observations.json").encode()),
-    ) as mock:
+    mock = AsyncMock(return_value=load_fixture("observations.json").encode())
+
+    async def _get_observations(_: IdokepClient) -> list[Observation]:
+        return parse_observations(await mock())
+
+    with patch.object(IdokepClient, "get_observations", _get_observations):
         yield mock
 
 
@@ -77,16 +99,24 @@ def mock_get_page(
 ) -> Generator[AsyncMock]:
     """Patch the HTTP client to serve fixture pages."""
 
-    async def _get_page(page: Page, _location: str | None = None) -> str:
+    async def _get_page(page: Page) -> str:
         result = pages[page]
         if isinstance(result, Exception):
             raise result
         return result
 
-    with patch(
-        "custom_components.idokep_hu.api.IdokepApiClient.async_get_page",
-        AsyncMock(side_effect=_get_page),
-    ) as mock:
+    mock = AsyncMock(side_effect=_get_page)
+
+    async def _get_current(_: IdokepClient, _location: str) -> CurrentWeather:
+        return parse_current(await mock(Page.CURRENT))
+
+    async def _get_forecast(_: IdokepClient, _location: str) -> Forecast:
+        return parse_forecast(await mock(Page.FORECAST))
+
+    with (
+        patch.object(IdokepClient, "get_current", _get_current),
+        patch.object(IdokepClient, "get_forecast", _get_forecast),
+    ):
         yield mock
 
 

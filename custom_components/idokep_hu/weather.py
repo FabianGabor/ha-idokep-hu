@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import TYPE_CHECKING, Any
 
+from aioidokep import BUDAPEST_TZ
 from homeassistant.components.weather import (
     ATTR_CONDITION_CLEAR_NIGHT,
     ATTR_CONDITION_SUNNY,
@@ -13,7 +14,6 @@ from homeassistant.components.weather import (
 )
 from homeassistant.components.weather.const import WeatherEntityFeature
 from homeassistant.const import (
-    UnitOfPrecipitationDepth,
     UnitOfSpeed,
     UnitOfTemperature,
 )
@@ -26,6 +26,9 @@ from .coordinator import IdokepDataUpdateCoordinator
 from .entity import IdokepEntity, weather_unique_id
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from aioidokep import DailyForecast, HourlyForecast
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -36,23 +39,25 @@ PARALLEL_UPDATES = 0
 _FORECAST_KEYS: dict[str, str] = {
     "temperature": "native_temperature",
     "templow": "native_templow",
-    "precipitation": "native_precipitation",
     "condition": "condition",
     "precipitation_probability": "precipitation_probability",
     "wind_speed": "native_wind_speed",
-    # Not a Home Assistant field: the strength in the words of Időkép.
-    "wind_description": "wind_description",
     "wind_bearing": "wind_bearing",
 }
 
 
-def to_forecast(items: list[dict[str, Any]] | None) -> list[Forecast] | None:
+def to_forecast(
+    items: Sequence[HourlyForecast | DailyForecast] | None,
+) -> list[Forecast] | None:
     """Convert parsed forecast items to Home Assistant forecasts."""
     if not items:
         return None
     forecasts: list[Forecast] = []
     for item in items:
-        forecast = Forecast(datetime=item["datetime"])
+        time = item["datetime"]
+        if isinstance(time, dt.datetime):
+            time = time.astimezone(BUDAPEST_TZ).isoformat()
+        forecast = Forecast(datetime=time)
         for key, target in _FORECAST_KEYS.items():
             if (value := item.get(key)) is not None:
                 forecast[target] = value  # type: ignore[literal-required]
@@ -76,7 +81,6 @@ class IdokepWeatherEntity(
 
     _attr_name = None
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
-    _attr_native_precipitation_unit = UnitOfPrecipitationDepth.MILLIMETERS
     _attr_native_wind_speed_unit = UnitOfSpeed.KILOMETERS_PER_HOUR
     _attr_supported_features = (
         WeatherEntityFeature.FORECAST_DAILY | WeatherEntityFeature.FORECAST_HOURLY
@@ -94,12 +98,12 @@ class IdokepWeatherEntity(
     @property
     def native_temperature(self) -> float | None:
         """Return the current temperature."""
-        return self.coordinator.data.get("temperature")
+        return self.coordinator.data["temperature"]
 
     @property
     def condition(self) -> str | None:
         """Return the current condition."""
-        condition = self.coordinator.data.get("condition")
+        condition = self.coordinator.data["condition"]
         if condition == ATTR_CONDITION_SUNNY and not sun.is_up(self.hass):
             return ATTR_CONDITION_CLEAR_NIGHT
         return condition
@@ -109,7 +113,6 @@ class IdokepWeatherEntity(
         """Return extra attributes kept for backwards compatibility."""
         data = self.coordinator.data
         return {
-            "precipitation": data.get("precipitation"),
             "precipitation_probability": self._next_hour_probability(),
             "short_forecast": data.get("short_forecast"),
         }
@@ -117,9 +120,8 @@ class IdokepWeatherEntity(
     def _next_hour_probability(self) -> int | None:
         cutoff = dt_util.utcnow() - dt.timedelta(hours=1)
         for item in self.coordinator.data.get("hourly_forecast") or []:
-            if dt.datetime.fromisoformat(item["datetime"]) > cutoff:
-                probability: int | None = item.get("precipitation_probability")
-                return probability
+            if item["datetime"] > cutoff:
+                return item["precipitation_probability"]
         return None
 
     @callback

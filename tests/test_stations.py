@@ -10,6 +10,13 @@ from types import MappingProxyType
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aioidokep import (
+    IdokepClient,
+    IdokepConnectionError,
+    IdokepRateLimitError,
+    Station,
+)
+from aioidokep.station import parse_station
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
@@ -31,18 +38,9 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
 )
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.idokep_hu.api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-)
+from custom_components.idokep_hu.client import async_get_client
 from custom_components.idokep_hu.const import DOMAIN, STATION_UPDATE_INTERVAL
 from custom_components.idokep_hu.observations import async_get_observation_coordinator
-from custom_components.idokep_hu.parser import (
-    STATION_FIELDS,
-    IdokepParseError,
-    IdokepStationNotFoundError,
-    parse_station,
-)
 from custom_components.idokep_hu.stations import (
     IdokepStationCoordinator,
     create_station_coordinators,
@@ -50,6 +48,7 @@ from custom_components.idokep_hu.stations import (
 )
 
 from .conftest import ENTRY_ID, FROZEN_TIME
+from .helpers import assert_text
 
 NOW = dt.datetime.fromisoformat(FROZEN_TIME)
 SUBENTRY_ID = "01TESTSTATION"
@@ -79,10 +78,12 @@ def _station(*records: object, **values: object) -> str:
 @pytest.fixture
 def station_api() -> Generator[AsyncMock]:
     """Serve one station (the return value or an error can be set per test)."""
-    with patch(
-        "custom_components.idokep_hu.stations.async_get_station",
-        AsyncMock(return_value=_station(_record(**RECORD))),
-    ) as mock:
+    mock = AsyncMock(return_value=_station(_record(**RECORD)))
+
+    async def _get_station(_: IdokepClient, user: str) -> Station:
+        return parse_station(await mock(user))
+
+    with patch.object(IdokepClient, "get_station", _get_station):
         yield mock
 
 
@@ -151,90 +152,6 @@ def test_station_user(text: str, expected: str) -> None:
     assert station_user(text) == expected
 
 
-def test_parse_station() -> None:
-    """The newest value of each field is used, whatever the order."""
-    station = parse_station(
-        _station(
-            _record(2, hom=2.0),
-            _record(30, **RECORD),
-            _record(5, hom=9.0, rh=80),
-        ),
-        NOW,
-    )
-    assert station["station_id"] == "159260"
-    assert station["place"] == "Csesztreg"
-    assert station["measured_at"] == NOW - dt.timedelta(minutes=2)
-    assert set(station["measurements"]) == {
-        name for name, _, _ in STATION_FIELDS.values()
-    }
-    assert station["measurements"]["temperature"] == 2.0
-    assert station["measurements"]["humidity"] == 80
-    assert station["measurements"]["precipitation_intensity"] == 0
-    assert station["times"]["temperature"] == NOW - dt.timedelta(minutes=2)
-    assert station["times"]["humidity"] == NOW - dt.timedelta(minutes=5)
-
-
-@pytest.mark.parametrize(("minutes", "fresh"), [(60, True), (61, False)])
-def test_parse_station_offline(minutes: int, *, fresh: bool) -> None:
-    """Old values are dropped, but the time of the last record is kept."""
-    station = parse_station(_station(_record(minutes, hom=1)), NOW)
-    assert bool(station["measurements"]) is fresh
-    assert station["measured_at"] == NOW - dt.timedelta(minutes=minutes)
-
-
-@pytest.mark.parametrize(
-    "value",
-    [None, "1", True, float("nan"), float("inf"), -999, 60.1, 10**400],
-)
-def test_parse_station_ignores_implausible_values(value: object) -> None:
-    """A broken value does not replace the last good one."""
-    station = parse_station(_station(_record(5, hom=3), _record(1, hom=value)), NOW)
-    assert station["measurements"] == {"temperature": 3}
-
-
-@pytest.mark.parametrize(
-    "record",
-    [
-        "x",
-        None,
-        {"hom": 1},
-        {"timestamp": None, "hom": 1},
-        {"timestamp": "ma", "hom": 1},
-        {"timestamp": 10**20, "hom": 1},
-        _record(-11, hom=1),
-    ],
-)
-def test_parse_station_ignores_undated_records(record: object) -> None:
-    """Records without a believable time are not used."""
-    station = parse_station(_station(record), NOW)
-    assert station["measurements"] == {}
-    assert station["measured_at"] is None
-
-
-def test_parse_station_tolerates_a_fast_clock_and_text_timestamps() -> None:
-    """The clock of the stations is not always exact."""
-    record = _record(-5, hom=1)
-    record["timestamp"] = str(record["timestamp"])
-    station = parse_station(_station(record, id=7, helyseg=None), NOW)
-    assert station["measurements"] == {"temperature": 1}
-    assert (station["station_id"], station["place"]) == ("7", "")
-
-
-@pytest.mark.parametrize(
-    ("content", "error"),
-    [
-        (_station(id=""), IdokepStationNotFoundError),
-        (_station(id=None), IdokepStationNotFoundError),
-        (_station(data=None), IdokepParseError),
-        ("<html>", IdokepParseError),
-    ],
-)
-def test_parse_station_invalid(content: str, error: type[Exception]) -> None:
-    """Unknown users and unreadable responses are errors."""
-    with pytest.raises(error):
-        parse_station(content, NOW)
-
-
 async def test_station_sensors(
     hass: HomeAssistant, setup: Callable, device_registry: dr.DeviceRegistry
 ) -> None:
@@ -271,6 +188,14 @@ async def test_station_sensors(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_one_client_is_shared(hass: HomeAssistant, setup: Callable) -> None:
+    """The stations use the client of the location."""
+    entry = await setup()
+    client = async_get_client(hass)
+    assert _coordinator(entry).client is client
+    assert entry.runtime_data.coordinator.client is client
+
+
 async def test_only_measured_values_have_a_sensor(
     hass: HomeAssistant, setup: Callable, station_api: AsyncMock
 ) -> None:
@@ -300,21 +225,23 @@ async def test_station_goes_offline(
 
 
 @pytest.mark.parametrize(
-    "response",
+    ("response", "key"),
     [
-        IdokepApiClientCommunicationError("down"),
-        IdokepApiClientRateLimitError(1200),
-        "<html>",
-        _station(id=""),
-        _station(_record(hom=30), id="999"),
+        (IdokepConnectionError("down"), "cannot_connect"),
+        (IdokepRateLimitError(1200), "rate_limited"),
+        (IdokepRateLimitError(0), "rate_limited"),
+        ("<html>", "parse_error"),
+        (_station(id=""), "station_not_found"),
+        (_station(_record(hom=30), id="999"), "another_station"),
     ],
-    ids=["down", "rate_limited", "unreadable", "gone", "another_station"],
+    ids=["down", "rate_limited", "no_delay", "unreadable", "gone", "another_station"],
 )
 async def test_station_failure_and_recovery(
     hass: HomeAssistant,
     setup: Callable,
     station_api: AsyncMock,
     response: str | Exception,
+    key: str,
 ) -> None:
     """A failing station does not affect the location, even at startup."""
     good = station_api.return_value
@@ -327,8 +254,15 @@ async def test_station_failure_and_recovery(
     assert hass.states.get("weather.idokep_budapest").state == "cloudy"
     assert _state(hass, "temperature") is None
     assert _state(hass, "measured_at") == STATE_UNAVAILABLE
-    retry_after = getattr(response, "retry_after", None)
-    assert _coordinator(entry).last_exception.retry_after == retry_after
+    expected = (
+        max(response.retry_after, 300)
+        if isinstance(response, IdokepRateLimitError)
+        else None
+    )
+    assert _coordinator(entry).last_exception.retry_after == expected
+    assert _coordinator(entry).last_exception.translation_key == key
+    for language in ("hu", "en"):
+        assert_text(_coordinator(entry).last_exception, language)
 
     station_api.side_effect = None
     station_api.return_value = good
@@ -349,7 +283,7 @@ async def test_station_is_polled_until_unloaded(
 ) -> None:
     """The timer runs even after a failed first download, and stops at unload."""
     if fails_first:
-        station_api.side_effect = IdokepApiClientCommunicationError("down")
+        station_api.side_effect = IdokepConnectionError("down")
     entry = await setup()
     station_api.side_effect = None
     station_api.reset_mock()
@@ -428,7 +362,7 @@ async def test_add_and_remove_station(
     entry = await setup()
     first = station_api.return_value
     second = _station(_record(hom=4), id="7", helyseg=place)
-    station_api.side_effect = lambda _session, user: second if user == "tibi" else first
+    station_api.side_effect = lambda user: second if user == "tibi" else first
     result = await _start_flow(hass, "https://www.idokep.hu/automata/tibi")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -510,7 +444,7 @@ async def test_station_already_added(hass: HomeAssistant, setup: Callable) -> No
 @pytest.mark.parametrize(
     ("response", "errors"),
     [
-        (IdokepApiClientCommunicationError("down"), {"base": "cannot_connect"}),
+        (IdokepConnectionError("down"), {"base": "cannot_connect"}),
         (RuntimeError("bug"), {"base": "unknown"}),
         ("<html>", {"base": "cannot_read_data"}),
         (_station(id=""), {"user": "station_not_found"}),
@@ -565,7 +499,7 @@ def stations(
         "tibi": _station(_record(hom=4, rh=50), id="7", helyseg="Juta"),
     }
 
-    def serve(_session: object, user: str) -> str:
+    def serve(user: str) -> str:
         response = responses[user]
         if isinstance(response, Exception):
             raise response
@@ -668,7 +602,7 @@ async def test_failed_download_switches_after_an_hour(
 ) -> None:
     """A single failure is no reason to switch, only an old value is."""
     entry = await setup()
-    stations["vorylacu"] = IdokepApiClientCommunicationError("down")
+    stations["vorylacu"] = IdokepConnectionError("down")
     freezer.tick(dt.timedelta(minutes=50))
     stations["tibi"] = _station(_record(-49, hom=5), id="7")
     await _refresh(hass, entry)
@@ -690,7 +624,7 @@ async def test_measured_values_expire_without_answers(
     """Old values disappear although a repeated failure is not announced."""
     await setup()
     for user in stations:
-        stations[user] = IdokepApiClientCommunicationError("down")
+        stations[user] = IdokepConnectionError("down")
     for expected in ["1.46"] * 5 + [STATE_UNAVAILABLE]:
         freezer.tick(STATION_UPDATE_INTERVAL + dt.timedelta(seconds=30))
         async_fire_time_changed(hass)
@@ -711,12 +645,12 @@ async def test_start_waits_for_the_first_station(
     answered = asyncio.Event()
     serve = station_api.side_effect
     if not works:
-        stations["vorylacu"] = IdokepApiClientCommunicationError("down")
+        stations["vorylacu"] = IdokepConnectionError("down")
 
-    async def slow(session: object, user: str) -> str:
+    async def slow(user: str) -> str:
         if user == "vorylacu":
             await answered.wait()
-        return serve(session, user)
+        return serve(user)
 
     station_api.side_effect = slow
     await setup_integration()

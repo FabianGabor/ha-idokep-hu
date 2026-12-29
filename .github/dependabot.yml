@@ -35,5 +35,3 @@ updates:
       # Update Home Assistant and its test plugin together for the supported baseline.
       - dependency-name: "homeassistant"
       - dependency-name: "pytest-homeassistant-custom-component"
-      # The matching integration manifest requirement must be updated together.
-      - dependency-name: "selectolax"

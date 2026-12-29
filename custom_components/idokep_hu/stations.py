@@ -2,27 +2,26 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
+from aioidokep import (
+    MAX_MEASUREMENT_AGE,
+    IdokepError,
+    StationData,
+    station_page_url,
+)
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
     ConfigEntryChange,
     ConfigEntryState,
 )
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import (
-    IdokepApiClientCommunicationError,
-    IdokepApiClientRateLimitError,
-    async_get_station,
-    station_page_url,
-)
 from .const import (
     CONF_PRIORITY,
     CONF_USER,
@@ -32,9 +31,10 @@ from .const import (
     STATION_UPDATE_INTERVAL,
     SUBENTRY_STATION,
 )
-from .parser import MAX_MEASUREMENT_AGE, IdokepParseError, parse_station
+from .errors import update_failed
 
 if TYPE_CHECKING:
+    from aioidokep import IdokepClient, Station
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
@@ -48,15 +48,6 @@ def station_user(text: str) -> str:
         return text
     path = text.partition("?")[0].partition("#")[0].rstrip("/")
     return unquote(path.rpartition("/")[2]).strip()
-
-
-async def async_fetch_station(hass: HomeAssistant, user: str) -> dict[str, Any]:
-    """Download and parse the measurements of a user's station."""
-    content = await async_get_station(async_get_clientsession(hass), user)
-    station: dict[str, Any] = await hass.async_add_executor_job(
-        parse_station, content, dt_util.utcnow()
-    )
-    return station
 
 
 def _coordinator_name(subentry: ConfigSubentry) -> str:
@@ -87,13 +78,14 @@ def _loaded_state(entry: ConfigEntry) -> list[tuple[str, str]]:
     ]
 
 
-class IdokepStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class IdokepStationCoordinator(DataUpdateCoordinator[StationData]):
     """Fetch the measurements of one station (a config subentry)."""
 
     def __init__(
         self,
         hass: HomeAssistant,
         entry: IdokepConfigEntry,
+        client: IdokepClient,
         subentry: ConfigSubentry,
     ) -> None:
         """Initialize without downloading anything."""
@@ -105,6 +97,7 @@ class IdokepStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=STATION_UPDATE_INTERVAL,
             always_update=False,
         )
+        self.client = client
         self.subentry = subentry
         self.data = {"measured_at": None, "measurements": {}, "times": {}}
         self.answered = False
@@ -126,28 +119,29 @@ class IdokepStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         measured_at = self.data["times"].get(key)
         if measured_at is None or dt_util.utcnow() - measured_at > MAX_MEASUREMENT_AGE:
             return None
-        value: float = self.data["measurements"][key]
-        return value
+        return self.data["measurements"][key]
 
-    async def _async_update_data(self) -> dict[str, Any]:
+    async def _async_update_data(self) -> Station:
         try:
             return await self._async_fetch()
         finally:
             # Known before the listeners are called, whether it worked or not.
             self.answered = True
 
-    async def _async_fetch(self) -> dict[str, Any]:
+    async def _async_fetch(self) -> Station:
         try:
-            station = await async_fetch_station(
-                self.hass, self.subentry.data[CONF_USER]
-            )
-        except IdokepApiClientRateLimitError as err:
-            raise UpdateFailed(str(err), retry_after=err.retry_after) from err
-        except (IdokepApiClientCommunicationError, IdokepParseError) as err:
-            raise UpdateFailed(str(err)) from err
+            station = await self.client.get_station(self.subentry.data[CONF_USER])
+        except IdokepError as err:
+            raise update_failed(err, self.subentry.title) from err
         if station["station_id"] != self.subentry.unique_id:
-            msg = f"Időkép returned another station ({station['station_id']})"
-            raise UpdateFailed(msg)
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="another_station",
+                translation_placeholders={
+                    "location": self.subentry.title,
+                    "station_id": station["station_id"],
+                },
+            )
         return station
 
 
@@ -169,11 +163,11 @@ def preferred_station(
 
 
 def create_station_coordinators(
-    hass: HomeAssistant, entry: IdokepConfigEntry
+    hass: HomeAssistant, entry: IdokepConfigEntry, client: IdokepClient
 ) -> dict[str, IdokepStationCoordinator]:
     """Return a coordinator for each station of the entry, the preferred one first."""
     return {
-        subentry.subentry_id: IdokepStationCoordinator(hass, entry, subentry)
+        subentry.subentry_id: IdokepStationCoordinator(hass, entry, client, subentry)
         for subentry in _stations_in_order(entry)
     }
 

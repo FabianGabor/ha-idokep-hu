@@ -2,7 +2,7 @@
 
 ## Áttekintés
 
-Az integráció az Időkép időjárási riasztásait bináris szenzorokként jeleníti meg. A szenzorok állapota jelzi, hogy van-e aktív riasztás; az attribútumaik a riasztások részleteit tartalmazzák. A riasztásokat az óránkénti előrejelzés oldaláról olvassa be, amely 30 percenként frissül. A riasztások szintjét típusonként külön szenzorok is mutatják, lásd: [Riasztások típusonként](#riasztások-típusonként).
+Az integráció az Időkép időjárási riasztásait bináris szenzorokként jeleníti meg. A szenzorok állapota jelzi, hogy van-e aktív riasztás; az attribútumaik a riasztások részleteit tartalmazzák. Az adatok az Időkép mobilalkalmazásának nem hivatalos API-jából származnak, és 15 percenként frissülnek. A riasztások szintjét típusonként külön szenzorok is mutatják, lásd: [Riasztások típusonként](#riasztások-típusonként).
 
 Az alábbi entitásazonosítók az új helyszínek alapértelmezései magyar nyelvű Home Assistantban; a `<település>` a helyszín neve ékezet nélkül. A korábbi verziók által létrehozott entitások megtartják az azonosítójukat. Ezeket a **Beállítások > Eszközök és szolgáltatások > Időkép** alatt találod.
 
@@ -17,6 +17,7 @@ Az integráció az alábbi bináris szenzorokat hozza létre az időjárási ria
 **Állapota:**
 - `on` – legalább egy riasztás aktív
 - `off` – nincs aktív riasztás
+- ismeretlen – nincs ismert riasztás, de legalább egy típus szintje hiányzik vagy nem olvasható; ez a szintenkénti szenzorokra is igaz, a darabszám ilyenkor üres
 
 **Attribútumai:**
 ```yaml
@@ -24,15 +25,16 @@ alert_count: 2              # Az aktív riasztások száma
 yellow_alerts: 1            # A sárga riasztások száma
 orange_alerts: 1            # A narancs riasztások száma
 red_alerts: 0               # A piros riasztások száma
+alert_text: "..."           # Az Időkép közös mondata az összes riasztásról
 alerts:                     # Az összes riasztás részletes listája
   - level: "yellow"
     type: "wind"
-    description: "Sárga riasztás szélre"
-    icon_url: "https://www.idokep.hu/images/..."
+    description: "Sárga figyelmeztetés: szél"
+    icon_url: null
   - level: "orange"
     type: "thunderstorm"
-    description: "Narancs riasztás zivatar"
-    icon_url: "https://www.idokep.hu/images/..."
+    description: "Narancs figyelmeztetés: zivatar"
+    icon_url: null
 ```
 
 ### 2. Sárga riasztás szenzor (`binary_sensor.idokep_<település>_sarga_idojarasi_riasztas`)
@@ -48,11 +50,11 @@ alerts:                     # Az összes riasztás részletes listája
 alert_count: 2              # A sárga riasztások száma
 alerts:                     # A sárga riasztások listája
   - type: "wind"
-    description: "Sárga riasztás szélre"
-    icon_url: "https://www.idokep.hu/images/..."
+    description: "Sárga figyelmeztetés: szél"
+    icon_url: null
   - type: "freezing_rain"
-    description: "Sárga riasztás ónos esőre"
-    icon_url: "https://www.idokep.hu/images/..."
+    description: "Sárga figyelmeztetés: ónos eső"
+    icon_url: null
 ```
 
 ### 3. Narancs riasztás szenzor (`binary_sensor.idokep_<település>_narancs_idojarasi_riasztas`)
@@ -68,8 +70,8 @@ alerts:                     # A sárga riasztások listája
 alert_count: 1              # A narancs riasztások száma
 alerts:                     # A narancs riasztások listája
   - type: "thunderstorm"
-    description: "Narancs riasztás zivatar"
-    icon_url: "https://www.idokep.hu/images/..."
+    description: "Narancs figyelmeztetés: zivatar"
+    icon_url: null
 ```
 
 ### 4. Piros riasztás szenzor (`binary_sensor.idokep_<település>_piros_idojarasi_riasztas`)
@@ -84,9 +86,9 @@ alerts:                     # A narancs riasztások listája
 ```yaml
 alert_count: 1              # A piros riasztások száma
 alerts:                     # A piros riasztások listája
-  - type: "storm"
-    description: "Piros riasztás vihar"
-    icon_url: "https://www.idokep.hu/images/..."
+  - type: "wind"
+    description: "Piros figyelmeztetés: szél"
+    icon_url: null
 ```
 
 ## Riasztások típusonként
@@ -115,21 +117,19 @@ today: "orange"             # A mai napra kiadott szint
 
 A havazásra, a ködre, a fagyra és a hőségre az Időkép csak mai szintet ad, ezért ezeknél a `now` üres. Ha egy várt szint hiányzik vagy nem olvasható, a másik szint pedig „Nincs”, az állapot ismeretlen lesz, nem „Nincs”.
 
-Ha az API nem érhető el, legfeljebb 1 óráig, de éjfél után már nem az utolsó ismert szint látszik.
-
-A bináris szenzorok továbbra is az óránkénti oldal riasztásait mutatják, ezért a két forrás között átmenetileg eltérés lehet.
+Ha az API nem érhető el, a riasztások szenzorai „nem elérhető” állapotba kerülnek a következő sikeres lekérésig. A bináris szenzorok ugyanezekből a szintekből számolnak.
 
 ## Napi időjárási jelenségek
 
-A napi előrejelzés ikonjai (pl. „Köd”, „Hidegfront”, „Szeles nap”) nem hivatalos riasztások, és nincs színfokozatuk, ezért külön szenzorokban jelennek meg, és a fenti riasztásokat nem kapcsolják be. 15 percenként frissülnek, ezért éjfél után legfeljebb negyed óráig még az előző napot mutathatják.
+A napi előrejelzés ikonjai (pl. „Köd”, „Hidegfront”, „Szeles nap”) nem hivatalos riasztások, és nincs színfokozatuk, ezért külön szenzorokban jelennek meg, és a fenti riasztásokat nem kapcsolják be. Éjfél után legfeljebb negyed óráig még az előző napot mutathatják.
 
-Az Időkép este már nem mutatja az aznapi oszlopot. Az integráció ilyenkor éjfélig megőrzi a korábban látott mai jelenségeket. Ha a Home Assistant este indul újra, a mai jelenség állapota éjfélig ismeretlen.
+Az Időkép este már a holnapi nappal kezdheti a napi előrejelzést. Az integráció ilyenkor éjfélig megőrzi a korábban látott mai jelenségeket. Ha a Home Assistant este indul újra, a mai jelenség állapota éjfélig ismeretlen lehet.
 
 - `sensor.idokep_<település>_mai_idojarasi_jelenseg`: a mára jelzett jelenség
 - `sensor.idokep_<település>_holnapi_idojarasi_jelenseg`: a holnapra jelzett jelenség
 - `sensor.idokep_<település>_kovetkezo_idojarasi_jelenseg`: a legközelebbi (akár mai) jelenség, a napja a `date` attribútumban van
 
-Az állapot az Időkép saját szövege, pl. „Köd”; ha egy napra több jelenség is van, vesszővel elválasztva. Ha nincs jelenség, a felületen „Nincs” látszik, automatizálásban ennek az értéke `none`.
+Az állapot az Időkép saját szövege, pl. „Köd”. Ha nincs jelenség, a felületen „Nincs” látszik, automatizálásban ennek az értéke `none`.
 
 Mindhárom szenzor `phenomena` attribútuma felsorolja a jelenségeket:
 
@@ -140,59 +140,25 @@ phenomena:
     description: "Hidegfront"
 ```
 
-A `type` értéke a lenti táblázat szerinti, vagy `cold_front` (hidegfront), illetve `warm_front` (melegfront). Az ismeretlen jelenségek típusa `general`.
+A `type` az Időkép ikonjából származik: `wind` (szeles nap), `rain` (sok eső), `fog` (köd), `cold_front` (hidegfront) vagy `warm_front` (melegfront). Minden más jelenség típusa `general`, amíg az ikonját nem ismerjük; az új ikon nevét a napló egyszer kiírja.
 
 ## Riasztástípusok
 
-Az integráció az alábbi riasztástípusokat ismeri fel és alakítja egységes értékekké:
-
-| Magyar kifejezés | Típus értéke | Leírás |
+| Az API kódja | Típus értéke | Leírás |
 |---------------|--------------|-------------|
-| ónos eső | freezing_rain | Ónos eső miatti riasztás |
-| vihar | storm | Vihar miatti riasztás |
-| zivatar | thunderstorm | Zivatar miatti riasztás |
-| szél | wind | Szél miatti riasztás |
-| hó | snow | Havazás miatti riasztás |
-| eső | rain | Eső miatti riasztás |
-| köd | fog | Köd miatti riasztás |
-| hőség | heat | Hőség miatti riasztás |
-| hideg | cold | Hideg miatti riasztás |
-| fagy | frost | Fagy miatti riasztás |
+| zivatar | thunderstorm | Zivatar |
+| szel | wind | Szél |
+| eso | rain | Eső |
+| onoseso | freezing_rain | Ónos eső |
+| hofuvas | blowing_snow | Hófúvás |
+| ho | snow | Havazás |
+| kod | fog | Köd |
+| fagy | frost | Fagy |
+| meleg | heat | Hőség |
 
-## Adatforrások
+Ha az Időkép új típust vezet be, a riasztás `general` típussal jelenik meg, és a naplóban egyszer figyelmeztetés látszik.
 
-A típusonkénti szintek a mobil API `current_weather` válaszából származnak. A bináris szenzorokhoz az integráció az Időkép weboldalának három részéből olvassa ki a riasztásokat:
-
-### 1. Általános riasztási sáv (az oldal tetején)
-```html
-<div class="container ik alert-bar yellow p-0" id="topalertbar">
-    <a href="/radar#riasztas">
-        <i class="fas fa-fw fa-exclamation-triangle"></i>
-        Sárga riasztás ónos esőre
-    </a>
-</div>
-```
-
-### 2. Figyelmeztetés az előrejelzés fölött
-```html
-<div class="background selectiveYellow inlineWeatherAlert">
-    <i class="fas fa-fw fa-exclamation-triangle"></i>
-    Sárga figyelmeztetés sűrű ködre
-</div>
-```
-
-Az első két helyről származó riasztásokhoz nem tartozik ikon, ezért náluk az `icon_url` értéke `null`.
-
-### 3. Az óránkénti előrejelzés riasztásai
-```html
-<div class="ik genericHourlyAlert">
-    <a class="ik d-block w-100 hover-over"
-       data-bs-content="Sárga riasztás ónos esőre">
-        <img class="ik forecast-alert-icon"
-             src="/images/elore3/figyikonok2/onoseso.png">
-    </a>
-</div>
-```
+A `description` egyetlen riasztásnál az Időkép saját mondata. Több riasztásnál az Időkép egy közös mondatot ad, ez az `alert_text` attribútumban van; az egyes riasztások szövegét ilyenkor az integráció állítja össze a szintből és a típusból.
 
 ## Automatizálási példák
 
@@ -294,11 +260,8 @@ entities:
     name: Piros riasztások
 ```
 
-Azok a riasztások, amelyek szövege egyik fenti kifejezésre sem illeszkedik, a `general` típust kapják.
-
 ## Technikai megvalósítás
 
-- A `parser.py` tiszta függvényekkel dolgozza fel a riasztási sávot, az előrejelzés fölötti figyelmeztetést és az óránkénti riasztásokat, Home Assistant-importok nélkül. Kiszűri az ismétlődéseket, és szint szerint csoportosítja a riasztásokat.
-- A koordinátor 30 percenként tölti le az óránkénti oldalt. Ha ez nem sikerül, a korábbi riasztások maradnak érvényben.
-- A `binary_sensor.py` az `EntityDescription` segítségével írja le a riasztási szenzorokat. Az adatbázis méretének csökkentése érdekében a riasztások `alerts` attribútuma (`binary_sensor.py`) és a jelenségszenzorok `phenomena` attribútuma (`sensor.py`) nem kerül a recorderbe (`_unrecorded_attributes`).
-- Tesztek: `tests/test_parser.py` (feldolgozás, ismétlődések kiszűrése, csoportosítás) és `tests/test_binary_sensor.py` (entitásállapotok és attribútumok).
+- A `current_weather` választ az [aioidokep](https://github.com/FabianGabor/aioidokep) csomag dolgozza fel tiszta függvényekkel, Home Assistant-importok nélkül. Egy típus pillanatnyi és mai riasztása egy riasztásnak számít, a magasabb szinttel.
+- A `binary_sensor.py` az `EntityDescription` segítségével írja le a riasztási szenzorokat. Az adatbázis méretének csökkentése érdekében a riasztások `alerts` és `alert_text` attribútuma, valamint a jelenségszenzorok `phenomena` attribútuma (`sensor.py`) nem kerül a recorderbe (`_unrecorded_attributes`).
+- Tesztek: az aioidokep `tests/test_parser.py` fájlja (feldolgozás) és `tests/test_binary_sensor.py` (entitásállapotok és attribútumok).

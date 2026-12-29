@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 from collections.abc import Callable
 
+import pytest
+from aioidokep import IdokepConnectionError
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
-
+from .conftest import Page, change
 from .helpers import entity_id
 
 
@@ -55,7 +57,7 @@ async def test_sensors_unavailable_when_update_fails(
 ) -> None:
     """Entities become unavailable when the site cannot be reached."""
     entry = await setup_integration()
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("down")
+    pages[Page.CURRENT] = IdokepConnectionError("down")
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
 
@@ -92,29 +94,30 @@ async def test_phenomena(
     assert hass.states.get(upcoming).state == "none"
     assert hass.states.get(upcoming).attributes["date"] is None
 
-    pages[Page.CURRENT] = (
-        "<title>Budapest időjárás</title><div class='current-temperature'>1 °C</div>"
-    )
+    pages[Page.FORECAST] = IdokepConnectionError("down")
+    freezer.tick(dt.timedelta(hours=27))
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(today).state == STATE_UNAVAILABLE
     assert hass.states.get(upcoming).state == STATE_UNAVAILABLE
 
 
-def _without_first_column(html: str) -> str:
-    """Return the page as Időkép serves it in the evening."""
-    marker = '<div class="ik dailyForecastCol">'
-    before, _today, rest = html.split(marker, 2)
-    return before + marker + rest
+def _without_first_day(content: str) -> str:
+    """Return the forecast as Időkép may serve it in the evening."""
+    return change(content, next_days=json.loads(content)["next_days"][1:])
 
 
 async def test_phenomena_without_todays_column(
-    hass: HomeAssistant, setup_integration: Callable, pages: dict
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    pages: dict,
+    freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Today's phenomena survive the evening page."""
+    """Today's phenomena and sun times survive the evening."""
     entry = await setup_integration()
-    pages[Page.CURRENT] = _without_first_column(pages[Page.CURRENT])
+    pages[Page.FORECAST] = _without_first_day(pages[Page.FORECAST])
     for _ in range(2):
+        freezer.tick(dt.timedelta(minutes=30))
         await entry.runtime_data.coordinator.async_refresh()
         await hass.async_block_till_done()
         today = hass.states.get(entity_id(hass, "sensor", "phenomenon_today"))
@@ -122,18 +125,21 @@ async def test_phenomena_without_todays_column(
         assert today.attributes["phenomena"][0]["type"] == "fog"
         upcoming = hass.states.get(entity_id(hass, "sensor", "next_phenomenon"))
         assert upcoming.attributes["date"] == "2026-12-18"
+        sunset = hass.states.get(entity_id(hass, "sensor", "sunset"))
+        assert sunset.state == "2026-12-18T14:53:00+00:00"
 
 
 async def test_phenomena_unknown_after_evening_start(
     hass: HomeAssistant, setup_integration: Callable, pages: dict
 ) -> None:
     """Without an earlier page today is unknown, not free of phenomena."""
-    pages[Page.CURRENT] = _without_first_column(pages[Page.CURRENT])
+    pages[Page.FORECAST] = _without_first_day(pages[Page.FORECAST])
     await setup_integration()
     today = hass.states.get(entity_id(hass, "sensor", "phenomenon_today"))
     tomorrow = entity_id(hass, "sensor", "phenomenon_tomorrow")
     assert today.state == STATE_UNKNOWN
     assert hass.states.get(tomorrow).state == "Szeles nap"
+    assert hass.states.get(entity_id(hass, "sensor", "sunset")).state == STATE_UNKNOWN
 
 
 async def test_several_phenomena_on_one_day(
@@ -181,10 +187,10 @@ async def test_alert_levels(
     wind = entity_id(hass, "sensor", "alert_wind")
     assert hass.states.get(wind).state == "none"
 
-    payload = json.loads(pages[Page.ALERTS])
+    payload = json.loads(pages[Page.CURRENT])
     payload["alert"]["now"][1]["level"] = 3
     del payload["alert"]["today"][6]
-    pages[Page.ALERTS] = json.dumps(payload)
+    pages[Page.CURRENT] = json.dumps(payload)
     freezer.tick(dt.timedelta(minutes=15))
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
@@ -192,34 +198,25 @@ async def test_alert_levels(
     assert hass.states.get(fog.entity_id).state == STATE_UNKNOWN
 
 
-async def test_alert_levels_in_an_api_outage(
+async def test_missing_alerts_are_unavailable(
     hass: HomeAssistant,
     setup_integration: Callable,
     pages: dict,
-    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The API is optional; its last levels are only kept for an hour."""
-    content = pages[Page.ALERTS]
-    pages[Page.ALERTS] = IdokepApiClientCommunicationError("down")
+    """Without alerts in the response the weather is still shown."""
+    content = pages[Page.CURRENT]
+    pages[Page.CURRENT] = change(content, alert=None)
     entry = await setup_integration()
-    coordinator = entry.runtime_data.coordinator
     fog = entity_id(hass, "sensor", "alert_fog")
-    temperature = entity_id(hass, "sensor", "temperature")
+    await entry.runtime_data.coordinator.async_refresh()
     assert hass.states.get(fog).state == STATE_UNAVAILABLE
-    assert hass.states.get(temperature).state == "7"
+    assert hass.states.get(entity_id(hass, "sensor", "temperature")).state == "7"
+    assert caplog.text.count("alerts of Időkép for Budapest are missing") == 1
 
-    async def refresh_after(delta: dt.timedelta) -> None:
-        freezer.tick(delta)
-        await coordinator.async_refresh()
-        await hass.async_block_till_done()
-
-    pages[Page.ALERTS] = content
-    await refresh_after(dt.timedelta(minutes=15))
+    pages[Page.CURRENT] = content
+    with caplog.at_level(logging.INFO):
+        await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
     assert hass.states.get(fog).state == "yellow"
-
-    pages[Page.ALERTS] = '{"error": {"message": "Nincs ilyen város!"}}'
-    await refresh_after(dt.timedelta(minutes=60))
-    assert hass.states.get(fog).state == "yellow"
-    await refresh_after(dt.timedelta(minutes=1))
-    assert hass.states.get(fog).state == STATE_UNAVAILABLE
-    assert hass.states.get(temperature).state == "7"
+    assert "alerts of Időkép for Budapest are back" in caplog.text
