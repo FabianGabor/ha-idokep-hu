@@ -36,8 +36,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import ATTRIBUTION, DOMAIN, STATION_UPDATE_INTERVAL
-from .entity import IdokepEntity, location_device_info
+from .const import DOMAIN, STATION_UPDATE_INTERVAL
+from .entity import IdokepBaseEntity, IdokepDescribedEntity, location_device_info
 from .observations import (
     IdokepObservationCoordinator,
     async_get_observation_coordinator,
@@ -53,7 +53,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
     from .models import WeatherData
 
@@ -382,23 +381,11 @@ def _async_add_measured(
         entry.async_on_unload(station.async_add_listener(add_new))
 
 
-class IdokepSensor(IdokepEntity, SensorEntity):
+class IdokepSensor(IdokepDescribedEntity[IdokepSensorEntityDescription], SensorEntity):
     """Időkép sensor."""
 
     entity_description: IdokepSensorEntityDescription
     _unrecorded_attributes = frozenset({"phenomena"})
-
-    def __init__(
-        self,
-        coordinator: IdokepDataUpdateCoordinator,
-        entity_description: IdokepSensorEntityDescription,
-    ) -> None:
-        """Initialize the sensor."""
-        super().__init__(coordinator)
-        self.entity_description = entity_description
-        self._attr_unique_id = (
-            f"{coordinator.config_entry.entry_id}_{entity_description.key}"
-        )
 
     @property
     def available(self) -> bool:
@@ -420,14 +407,11 @@ class IdokepSensor(IdokepEntity, SensorEntity):
 
 
 class IdokepNearestObservationSensor(
-    CoordinatorEntity[IdokepObservationCoordinator], SensorEntity
+    IdokepBaseEntity, CoordinatorEntity[IdokepObservationCoordinator], SensorEntity
 ):
     """What the observer nearest to the configured point reports."""
 
-    _attr_attribution = ATTRIBUTION
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_has_entity_name = True
-
     _attr_translation_key = "nearest_observation"
 
     def __init__(
@@ -465,11 +449,10 @@ class IdokepNearestObservationSensor(
         }
 
 
-class IdokepStationSensor(CoordinatorEntity[IdokepStationCoordinator], SensorEntity):
-    """A value measured by a weather station."""
-
-    _attr_attribution = ATTRIBUTION
-    _attr_has_entity_name = True
+class IdokepStationEntity(
+    IdokepBaseEntity, CoordinatorEntity[IdokepStationCoordinator], SensorEntity
+):
+    """Base of the sensors of a weather station."""
 
     def __init__(
         self,
@@ -483,6 +466,10 @@ class IdokepStationSensor(CoordinatorEntity[IdokepStationCoordinator], SensorEnt
         self._attr_unique_id = (
             f"{coordinator.subentry.subentry_id}_{entity_description.key}"
         )
+
+
+class IdokepStationSensor(IdokepStationEntity):
+    """A value measured by a weather station."""
 
     @property
     def available(self) -> bool:
@@ -501,7 +488,7 @@ class IdokepStationSensor(CoordinatorEntity[IdokepStationCoordinator], SensorEnt
         return value
 
 
-class IdokepStationTimeSensor(IdokepStationSensor):
+class IdokepStationTimeSensor(IdokepStationEntity):
     """When the station last sent something, also shown while it is offline."""
 
     @property
@@ -513,13 +500,13 @@ class IdokepStationTimeSensor(IdokepStationSensor):
         )
 
     @property
-    def native_value(self) -> datetime | None:  # type: ignore[override]
+    def native_value(self) -> datetime | None:
         """Return the time of the newest measurement."""
         measured_at: datetime | None = self.coordinator.data["measured_at"]
         return measured_at
 
 
-class IdokepMeasuredSensor(SensorEntity):
+class IdokepMeasuredSensor(IdokepBaseEntity, SensorEntity):
     """
     A value measured near the location, whichever station has it.
 
@@ -528,8 +515,6 @@ class IdokepMeasuredSensor(SensorEntity):
     cause a switch.
     """
 
-    _attr_attribution = ATTRIBUTION
-    _attr_has_entity_name = True
     _attr_should_poll = False
 
     def __init__(

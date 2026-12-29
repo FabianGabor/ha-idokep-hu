@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 import probatio
 from aioidokep import (
-    IdokepClient,
     IdokepConnectionError,
     IdokepLocationNotFoundError,
     IdokepParseError,
@@ -26,8 +25,8 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_RADIUS
 from homeassistant.core import callback
 from homeassistant.helpers import selector
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .client import async_get_client
 from .const import (
     CONF_LOCATION,
     CONF_PRIORITY,
@@ -39,7 +38,7 @@ from .const import (
 )
 from .entity import location_unique_id
 from .observations import observation_area
-from .stations import async_fetch_station, station_user
+from .stations import station_user
 from .takeover import async_find_legacy_entries, takeover_data
 
 if TYPE_CHECKING:
@@ -80,8 +79,7 @@ OPTIONS_SCHEMA = probatio.Schema(
 
 async def async_resolve_location(hass: HomeAssistant, location: str) -> str:
     """Return the name of the location in the spelling of Időkép."""
-    client = IdokepClient(async_get_clientsession(hass))
-    forecast = await client.get_forecast(location)
+    forecast = await async_get_client(hass).get_forecast(location)
     return resolved_location(location, forecast["location_name"])
 
 
@@ -289,7 +287,7 @@ class IdokepStationFlow(ConfigSubentryFlow):
         if user_input is not None:
             user = station_user(user_input[CONF_USER])
             try:
-                station = await async_fetch_station(self.hass, user)
+                station = await async_get_client(self.hass).get_station(user)
             except IdokepConnectionError:
                 errors["base"] = "cannot_connect"
             except IdokepStationNotFoundError:
