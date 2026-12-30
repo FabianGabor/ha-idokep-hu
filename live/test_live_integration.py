@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.idokep_hu.const import CONF_LOCATION, DOMAIN
 
-PLACES = ("Budapest", "Győr", "Nyíregyháza")
+PLACES = ("Budapest", "Győr", "Nyíregyháza", "Budapest XII. ker")
 MIN_HOURS = 24
 MIN_DAYS = 10
 

@@ -7,6 +7,7 @@ import importlib.util
 from pathlib import Path
 from typing import Any
 
+import pytest
 from aioidokep import IdokepConnectionError
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -40,6 +41,8 @@ class _Client:
     def __init__(self) -> None:
         self.calls = 0
         self.failures = 0
+        self.broken_place = ""
+        self.forecasts: list[str] = []
         self.image = b"\xff\xd8" + bytes(live_check.MIN_IMAGE_SIZE)
         self.observations: list[str] = ["one"]
 
@@ -50,7 +53,11 @@ class _Client:
             raise IdokepConnectionError(msg)
         return _current()
 
-    async def get_forecast(self, _place: str) -> dict[str, Any]:
+    async def get_forecast(self, place: str) -> dict[str, Any]:
+        self.forecasts.append(place)
+        if place == self.broken_place:
+            msg = "no answer"
+            raise IdokepConnectionError(msg)
         return _forecast(dt.datetime.now(dt.UTC))
 
     async def get_observations(self) -> list[str]:
@@ -93,11 +100,40 @@ async def test_a_short_outage_is_not_a_problem() -> None:
 async def test_lasting_problems_are_reported() -> None:
     """Problems that stay are reported."""
     client = _Client()
-    client.failures = live_check.ATTEMPTS
+    client.broken_place = "Budapest XII. ker"
     client.observations = []
     client.image = b"<html>"
     assert await live_check.check_all(client, pause=0) == [
-        "Budapest now: IdokepConnectionError: no answer",
+        "Budapest XII. ker forecast: IdokepConnectionError: no answer",
         "observations: no observations",
         "radar: unusable image of 6 bytes",
     ]
+
+
+async def test_only_failed_checks_are_repeated() -> None:
+    """One bad place doesn't cause more requests for the others."""
+    client = _Client()
+    client.broken_place = "Pécs"
+    assert await live_check.check_all(client, pause=0) == [
+        "Pécs forecast: IdokepConnectionError: no answer"
+    ]
+    assert client.forecasts.count("Pécs") == live_check.ATTEMPTS
+    assert client.forecasts.count("Eger") == 1
+    assert set(client.forecasts) == set(live_check.PLACES)
+
+
+async def test_total_outage_is_reported_in_few_rounds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The pauses don't add up with the number of the places."""
+    pauses: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        pauses.append(seconds)
+
+    monkeypatch.setattr(live_check.asyncio, "sleep", sleep)
+    client = _Client()
+    client.failures = live_check.ATTEMPTS * len(live_check.PLACES)
+    problems = await live_check.check_all(client)
+    assert len(problems) == len(live_check.PLACES)
+    assert pauses == [live_check.PAUSE] * (live_check.ATTEMPTS - 1)
