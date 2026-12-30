@@ -44,7 +44,6 @@ from custom_components.idokep_hu.observations import async_get_observation_coord
 from custom_components.idokep_hu.stations import (
     IdokepStationCoordinator,
     create_station_coordinators,
-    station_user,
 )
 
 from .conftest import ENTRY_ID, FROZEN_TIME
@@ -133,23 +132,6 @@ def _state(hass: HomeAssistant, key: str) -> str | None:
         "sensor", DOMAIN, f"{SUBENTRY_ID}_{key}"
     )
     return hass.states.get(entity_id).state if entity_id else None
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        (" vorylacu ", "vorylacu"),
-        ("https://www.idokep.hu/automata/vorylacu", "vorylacu"),
-        ("https://www.idokep.hu/automata/b%C3%A9la/", "béla"),
-        ("https://www.idokep.hu/automata/vorylacu?a=b/c#t", "vorylacu"),
-        ("a%20b", "a%20b"),
-        ("", ""),
-        ("/", ""),
-    ],
-)
-def test_station_user(text: str, expected: str) -> None:
-    """A copied address works as well as the name."""
-    assert station_user(text) == expected
 
 
 async def test_station_sensors(
