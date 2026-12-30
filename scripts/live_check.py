@@ -1,4 +1,4 @@
-"""Ask the live services of Időkép for a few places and fail if data is missing."""
+"""Ask the live services of Időkép for many places and fail if data is missing."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import asyncio
 import datetime as dt
 import logging
 import sys
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -16,13 +17,41 @@ if TYPE_CHECKING:
 
     from aioidokep import CurrentWeather, Forecast
 
-PLACES = ("Budapest", "Győr", "Nyíregyháza")
+# The county seats, and districts from different parts of Budapest, which Időkép
+# knows only in this spelling.
+PLACES = (
+    "Budapest",
+    "Békéscsaba",
+    "Debrecen",
+    "Eger",
+    "Győr",
+    "Kaposvár",
+    "Kecskemét",
+    "Miskolc",
+    "Nyíregyháza",
+    "Pécs",
+    "Salgótarján",
+    "Szeged",
+    "Székesfehérvár",
+    "Szekszárd",
+    "Szolnok",
+    "Szombathely",
+    "Tatabánya",
+    "Veszprém",
+    "Zalaegerszeg",
+    "Budapest III. ker",
+    "Budapest XII. ker",
+    "Budapest XVII. ker",
+    "Budapest XXI. ker",
+)
 MIN_HOURS = 24
 MIN_DAYS = 10
 MIN_IMAGE_SIZE = 10_000
 # A short outage of Időkép or of the runner's network is not worth an email.
 ATTEMPTS = 3
 PAUSE = 60
+# Few at a time to be gentle, but timeouts must not add up to that of the workflow.
+MAX_PARALLEL = 4
 
 
 def current_problems(current: CurrentWeather) -> list[str]:
@@ -60,21 +89,42 @@ def forecast_problems(forecast: Forecast, now: dt.datetime) -> list[str]:
     return problems
 
 
-async def _attempt(
-    name: str, check: Callable[[], Awaitable[list[str]]], pause: float = PAUSE
+async def _run(check: Callable[[], Awaitable[list[str]]]) -> list[str]:
+    try:
+        return await check()
+    except IdokepError as err:
+        return [f"{type(err).__name__}: {err}"]
+
+
+async def _run_all(
+    checks: dict[str, Callable[[], Awaitable[list[str]]]], pause: float
 ) -> list[str]:
-    problems: list[str] = []
+    """Run the checks and repeat the failed ones together after a pause."""
+    limit = asyncio.Semaphore(MAX_PARALLEL)
+
+    async def limited(name: str) -> list[str]:
+        async with limit:
+            return await _run(checks[name])
+
+    failed: dict[str, list[str]] = {name: [] for name in checks}
     for attempt in range(ATTEMPTS):
         if attempt:
             await asyncio.sleep(pause)
-        try:
-            problems = await check()
-        except IdokepError as err:
-            problems = [f"{type(err).__name__}: {err}"]
-        if not problems:
-            print(f"{name}: ok")
+        names = list(failed)
+        results = await asyncio.gather(*(limited(name) for name in names))
+        failed = {}
+        for name, problems in zip(names, results, strict=True):
+            if problems:
+                failed[name] = problems
+            else:
+                print(f"{name}: ok")
+        if not failed:
             break
-    return [f"{name}: {problem}" for problem in problems]
+    return [
+        f"{name}: {problem}"
+        for name, problems in failed.items()
+        for problem in problems
+    ]
 
 
 async def check_all(client: Any, pause: float = PAUSE) -> list[str]:
@@ -96,15 +146,13 @@ async def check_all(client: Any, pause: float = PAUSE) -> list[str]:
         usable = image.startswith(b"\xff\xd8") and len(image) >= MIN_IMAGE_SIZE
         return [] if usable else [f"unusable image of {len(image)} bytes"]
 
-    problems: list[str] = []
+    checks: dict[str, Callable[[], Awaitable[list[str]]]] = {}
     for place in PLACES:
-        problems += await _attempt(f"{place} now", lambda p=place: current(p), pause)
-        problems += await _attempt(
-            f"{place} forecast", lambda p=place: forecast(p), pause
-        )
-    problems += await _attempt("observations", observations, pause)
-    problems += await _attempt("radar", radar, pause)
-    return problems
+        checks[f"{place} now"] = partial(current, place)
+        checks[f"{place} forecast"] = partial(forecast, place)
+    checks["observations"] = observations
+    checks["radar"] = radar
+    return await _run_all(checks, pause)
 
 
 async def main() -> int:
