@@ -261,12 +261,12 @@ Az Időkép nem kínál hivatalos, nyilvános API-t. Az integráció az Időkép
 | Forrás | Tartalom | Frissítés |
 |---|---|---|
 | Mobil API (`current_weather`) | Aktuális időjárás és riasztási szintek | 15 percenként |
-| Mobil API (`weather`) | Óránkénti és napi előrejelzés, időjárási jelenségek, napkelte és napnyugta | 30 percenként |
+| Mobil API (`weather`) | Óránkénti és napi előrejelzés, időjárási jelenségek, napkelte és napnyugta | 30 percenként, és az óraforduló után pár perccel |
 | Mobil API (`station_measurements`) | Az időjárás-állomások mérései | 10 percenként, állomásonként |
 | Időkép-térkép | Észlelések | 5 percenként, minden helyszínhez együtt egyszer |
 | Radarkép és radarvideó | Országos radar | Csak megtekintéskor, legfeljebb 5 percenként |
 
-Az Időkép saját frissítési gyakorisága nem ismert. A feldolgozás a Home Assistant eseményhurkán kívül fut, és csak a ténylegesen megváltozott adatok kerülnek az adatbázisba.
+Az Időkép az órás előrejelzést az óraforduló körül újítja meg, az API ezt akár 5 perccel később adja, ezért a Home Assistant néhány percig, legfeljebb nagyjából 20 percig eltérhet a weboldaltól. A feldolgozás a Home Assistant eseményhurkán kívül fut, és csak a ténylegesen megváltozott adatok kerülnek az adatbázisba.
 
 Ha az előrejelzés átmenetileg nem érhető el, az utolsó sikeres óránkénti adat legfeljebb 1 óráig, a napi legfeljebb 26 óráig használható; ezután kimarad, és a vihart előre jelző bináris szenzor „nem elérhető” állapotba kerül. Ha az aktuális időjárás nem érhető el, az időjárási entitás és a riasztások is „nem elérhető” állapotba kerülnek, és a következő sikeres frissítéskor maguktól helyreállnak.
 

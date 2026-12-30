@@ -33,6 +33,7 @@ from custom_components.idokep_hu.const import (
 )
 from custom_components.idokep_hu.coordinator import (
     IdokepDataUpdateCoordinator,
+    last_forecast_renewal,
     location_issue_id,
 )
 
@@ -57,15 +58,38 @@ async def test_forecast_cadence(
     mock_get_page: AsyncMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The forecast is asked for in every second cycle, even if the timer is early."""
+    """
+    The forecast is asked for every half hour, even if the timer is early.
+
+    It is also asked for in the first cycle after Időkép renews it on the hour.
+    """
     assert coordinator.update_interval == dt.timedelta(minutes=15)
     assert _fetched(mock_get_page) == [Page.CURRENT, Page.FORECAST]
     fetched = []
-    for _ in range(4):
+    # 17:45, 18:00, 18:15 (new hour), 18:30, 18:45, 19:00, 19:15 in Budapest.
+    for _ in range(7):
         freezer.tick(UPDATE_INTERVAL - dt.timedelta(seconds=1))
         await coordinator.async_refresh()
         fetched.append(_fetched(mock_get_page))
-    assert fetched == [[Page.CURRENT], [Page.CURRENT, Page.FORECAST]] * 2
+    current, both = [Page.CURRENT], [Page.CURRENT, Page.FORECAST]
+    assert fetched == [current, both, both, current, both, current, both]
+
+
+@pytest.mark.parametrize(
+    ("now", "renewed"),
+    [
+        ("10:05:59", "09:06"),
+        ("10:06:00", "10:06"),
+        ("10:59:59", "10:06"),
+        ("00:03:00", "23:06"),
+    ],
+)
+def test_last_forecast_renewal(now: str, renewed: str) -> None:
+    """Időkép renews the forecast every hour, the API a few minutes later."""
+    day = 29 if renewed == "23:06" else 30
+    assert last_forecast_renewal(
+        dt.datetime.fromisoformat(f"2026-12-30T{now}+00:00")
+    ) == dt.datetime.fromisoformat(f"2026-12-{day}T{renewed}:00+00:00")
 
 
 async def test_stale_forecast_items_are_dropped(
