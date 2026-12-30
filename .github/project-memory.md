@@ -58,6 +58,7 @@ Living notes for AI assistants and contributors. **Copilot:** when you verify so
 
 Pull request and issue numbers before 2026-12-28 belong to HA-Idokep.
 
+- 2026-12-30: The config flow takes the address of a page on idokep.hu as a location too, like for stations (`name_from_input`); the API answers 403 to a full address, which looked like a connection error.
 - 2026-12-30: Night in the hourly forecast, and the state follows sunrise and sunset by itself: `always_update=False` left "sunny" after sunset until the weather changed.
 - 2026-12-29: Of the `measured_*` sensors only the temperature is still called "Mért" (maintainer request): only there does the location have another value of its own. Keys, unique IDs and existing entity IDs are unchanged.
 - 2026-12-29: The map and the radar are read through aioidokep; `website.py` is gone. Phenomena are typed by the icon, not by words in the text.

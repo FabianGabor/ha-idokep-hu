@@ -62,7 +62,7 @@ Az Időkép észlelőinek friss jelentései a Home Assistant saját Térkép ká
 
 ## Otthon, nyaraló, nagyszülők
 
-Annyi települést veszel fel, amennyit szeretnél, a budapesti kerületeket is külön. Mindegyik saját előrejelzést, riasztásokat és állomásokat kap.
+Annyi települést veszel fel, amennyit szeretnél, a budapesti kerületeket is külön. Elég bemásolnod a település oldalának címét az idokep.hu-ról. Mindegyik saját előrejelzést, riasztásokat és állomásokat kap.
 
 <img alt="Győr és Debrecen aktuális időjárása egymás mellett, a helyi állomásokon mért hőmérséklettel" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu/main/docs/images/helyszinek-sotet.webp">
 
@@ -77,7 +77,7 @@ Annyi települést veszel fel, amennyit szeretnél, a budapesti kerületeket is 
 
 1. Keresd meg a HACS-ban (vagy nyisd meg az alábbi gombbal), és töltsd le.
 2. Indítsd újra a Home Assistantot.
-3. Vedd fel az Időkép integrációt, és írd be a településed nevét.
+3. Vedd fel az Időkép integrációt, és írd be a településed nevét, vagy másold be az idokep.hu-s oldalának címét.
 
 Nem kell hozzá felhasználói fiók, API-kulcs vagy YAML. Ha az Időkép tartósan nem érhető el, a riasztások „nem elérhető” állapotba kerülnek, és nem jeleznek tévesen.
 
@@ -114,11 +114,11 @@ Másold a `custom_components/idokep_hu` mappát a Home Assistant konfigurációs
 
 1. Menj a **Beállítások > Eszközök és szolgáltatások** oldalra.
 2. Kattints a **+ Integráció hozzáadása** gombra, és keresd meg az „Időkép” integrációt.
-3. Add meg a helyszínt.
+3. Add meg a helyszínt: írd be a település nevét, vagy másold be az oldalának címét a böngészőből, pl. `https://www.idokep.hu/idojaras/Győr`. Az óránkénti és a 30 napos előrejelzés oldalának címe is jó.
 
 | Paraméter | Leírás |
 |---|---|
-| **Helyszín** | A település neve úgy, ahogy az idokep.hu címében szerepel, pl. `Budapest`, `Győr`, `Szentendre` (a `https://www.idokep.hu/idojaras/Győr` oldal alapján). Ékezetekkel és anélkül is megadható. Budapesti kerület: `Budapest XI. ker`; a `Budapest XI. kerület`, `Budapest 11. kerület` és `XI. kerület` alak is jó. |
+| **Helyszín** | A település neve úgy, ahogy az idokep.hu címében szerepel, pl. `Budapest`, `Győr`, `Szentendre` (a `https://www.idokep.hu/idojaras/Győr` oldal alapján). Ékezetekkel és anélkül is megadható, vagy bemásolhatod az oldal teljes címét. Budapesti kerület: `Budapest XI. ker`; a `Budapest XI. kerület`, `Budapest 11. kerület` és `XI. kerület` alak is jó. |
 
 Mentéskor az integráció lekéri a helyszín előrejelzését. Ha az Időkép nem érhető el, vagy nem ismeri a települést, hibaüzenetet kapsz. Sikeres beállításkor az integráció kiírja a felismert helyszínt, és a bejegyzés is ezt a nevet kapja.
 

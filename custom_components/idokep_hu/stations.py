@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
 
 from aioidokep import (
     MAX_MEASUREMENT_AGE,
@@ -39,15 +38,6 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from .data import IdokepConfigEntry
-
-
-def station_user(text: str) -> str:
-    """Return the Időkép user name from a name or the address of a station page."""
-    text = text.strip()
-    if "/" not in text:
-        return text
-    path = text.partition("?")[0].partition("#")[0].rstrip("/")
-    return unquote(path.rpartition("/")[2]).strip()
 
 
 def _coordinator_name(subentry: ConfigSubentry) -> str:
