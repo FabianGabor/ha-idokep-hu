@@ -1,0 +1,43 @@
+name: Élő ellenőrzés
+
+# Tells whether the live services of Időkép still deliver data; the tests never
+# use the network. GitHub emails the maintainer when a scheduled run fails.
+# The schedule only runs from the default branch.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * *"
+  pull_request:
+    paths:
+      - .github/workflows/live-check.yml
+      - scripts/live_check.py
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live data
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Python beállítása
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: uv beállítása
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: true
+
+      - name: Függőségek telepítése
+        run: uv sync --locked
+
+      - name: Élő adatok ellenőrzése
+        run: uv run --locked python scripts/live_check.py
