@@ -35,9 +35,9 @@
       }
     },
     "error": {
-      "cannot_connect": "Az idokep.hu nem érhető el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
-      "cannot_read_data": "Az idokep.hu adatai nem olvashatók. Próbáld újra később.",
-      "invalid_location": "Az Időkép nem ismeri ezt a helyszínt, helyette {resolved} adatait küldte. Ellenőrizd az írásmódot az idokep.hu oldalon.",
+      "cannot_connect": "Az Időkép nem érhető el. Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
+      "cannot_read_data": "Az Időkép adatai nem olvashatók. Próbáld újra később.",
+      "invalid_location": "Az Időkép nem ismeri ezt a helyszínt. Ellenőrizd az írásmódot az idokep.hu oldalon.",
       "unknown": "Váratlan hiba, a részleteket a Home Assistant naplóban találod."
     },
     "abort": {
@@ -70,7 +70,7 @@
         },
         "reconfigure": {
           "title": "Az állomás sorrendje",
-          "description": "Ha a helyszínhez több állomás tartozik, a „Mért…” szenzorok a sorrendben az első olyan állomás értékét mutatják, amelyiknek van friss adata. Állomás: {station}",
+          "description": "Ha a helyszínhez több állomás tartozik, a helyszín közös mérési szenzorai a sorrendben az első olyan állomás értékét mutatják, amelyiknek van friss adata. Állomás: {station}",
           "data": {
             "priority": "Sorszám"
           },
@@ -464,25 +464,25 @@
         "name": "Mért hőmérséklet"
       },
       "measured_pressure": {
-        "name": "Mért légnyomás"
+        "name": "Légnyomás"
       },
       "measured_humidity": {
-        "name": "Mért páratartalom"
+        "name": "Páratartalom"
       },
       "measured_wind_bearing": {
-        "name": "Mért szélirány"
+        "name": "Szélirány"
       },
       "measured_wind_speed": {
-        "name": "Mért szélerő"
+        "name": "Szélerő"
       },
       "measured_wind_gust": {
-        "name": "Mért széllökés"
+        "name": "Széllökés"
       },
       "measured_precipitation_intensity": {
-        "name": "Mért csapadékintenzitás"
+        "name": "Csapadékintenzitás"
       },
       "measured_precipitation_24h": {
-        "name": "Mért 24 órás csapadék"
+        "name": "24 órás csapadék"
       }
     },
     "binary_sensor": {
@@ -516,16 +516,31 @@
   },
   "exceptions": {
     "cannot_connect": {
-      "message": "Az idokep.hu nem érhető el ({location}): {error}"
+      "message": "Az Időkép nem érhető el ({location}): {error}"
     },
     "wrong_location": {
-      "message": "Az idokep.hu a(z) {location} helyett {resolved} adatait küldte; az integráció nem teszi közzé a rossz helyszín adatait"
+      "message": "Az Időkép nem ismeri a(z) {location} helyszínt"
     },
     "rate_limited": {
-      "message": "Az idokep.hu korlátozza a lekérdezéseket ({location}), várakozás"
+      "message": "Az Időkép korlátozza a lekérdezéseket ({location}), várakozás"
     },
     "parse_error": {
-      "message": "Az idokep.hu oldal nem dolgozható fel ({location})"
+      "message": "Az Időkép válasza nem dolgozható fel ({location})"
+    },
+    "station_not_found": {
+      "message": "Az Időkép nem talál időjárás-állomást ({location})"
+    },
+    "another_station": {
+      "message": "Az Időkép egy másik állomás adatait küldte ({location}, kapott azonosító: {station_id})"
+    },
+    "map_cannot_connect": {
+      "message": "Az Időkép térképe nem érhető el: {error}"
+    },
+    "map_rate_limited": {
+      "message": "Az Időkép korlátozza a térkép lekérdezését, várakozás"
+    },
+    "map_parse_error": {
+      "message": "Az Időkép térképének adatai nem dolgozhatók fel"
     },
     "takeover_not_unloaded": {
       "message": "A korábbi integráció {location} bejegyzése még használatban van, ezért az átvétel később folytatódik. Ha tartósan ezt látod, indítsd újra a Home Assistantot."
@@ -534,7 +549,7 @@
   "issues": {
     "location_not_found": {
       "title": "Az Időkép nem ismeri a(z) {location} helyszínt",
-      "description": "Az idokep.hu a(z) {location} helyett {resolved} adatait küldte, ezért az időjárási adatokat mutató entitások nem érhetők el. A Beállítások → Eszközök és szolgáltatások → Időkép oldalon konfiguráld újra a bejegyzést érvényes településnévvel. A probléma megszűnik, amint az Időkép felismeri a helyszínt."
+      "description": "Az Időképnek nincs {location} nevű helyszíne, ezért az időjárási adatokat mutató entitások nem érhetők el. A Beállítások → Eszközök és szolgáltatások → Időkép oldalon konfiguráld újra a bejegyzést érvényes településnévvel. A probléma megszűnik, amint az Időkép felismeri a helyszínt."
     }
   }
 }

@@ -1,0 +1,604 @@
+{
+  "today": {
+    "city": "Budapest"
+  },
+  "next_hours": [
+    {
+      "time": "1797609600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797613200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797616800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797620400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797624000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797627600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797631200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797634800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797638400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797642000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797645600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797649200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797652800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797656400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797660000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797663600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797667200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797670800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797674400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797678000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797681600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797685200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797688800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797692400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797696000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797699600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797703200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797706800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797710400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797714000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797717600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797721200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797724800",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "14",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797728400",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "15",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797732000",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "16",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797735600",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "12",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    },
+    {
+      "time": "1797739200",
+      "sky": "030",
+      "sky_title": "borult",
+      "temp": "7",
+      "wind_speed": "13",
+      "wind_direction": "190",
+      "rain": "0",
+      "rain_percentage": "0"
+    }
+  ],
+  "next_days": [
+    {
+      "day": "18",
+      "time": "1797548400",
+      "sunrise": "1797575220",
+      "sunset": "1797605580",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "warn_icon": "https://androidapi.idokep.hu/images/elore3/figyikonok/kod.png",
+      "warn_text": "Köd",
+      "temp_max": "9",
+      "temp_min": "2"
+    },
+    {
+      "day": "19",
+      "time": "1797634800",
+      "sunrise": "1797661671",
+      "sunset": "1797692034",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "warn_icon": "https://androidapi.idokep.hu/images/elore3/figyikonok/szeles_nap.png",
+      "warn_text": "Szeles nap",
+      "temp_max": "11",
+      "temp_min": "5"
+    },
+    {
+      "day": "20",
+      "time": "1797721200",
+      "sunrise": "1797748106",
+      "sunset": "1797778458",
+      "sky": "081",
+      "sky_title": "zápor",
+      "warn_icon": "https://androidapi.idokep.hu/images/elore3/figyikonok/szeles_nap.png",
+      "warn_text": "Szeles nap",
+      "temp_max": "12",
+      "temp_min": "7"
+    },
+    {
+      "day": "21",
+      "time": "1797807600",
+      "sunrise": "1797834539",
+      "sunset": "1797864886",
+      "sky": "043",
+      "sky_title": "eső",
+      "warn_icon": "https://androidapi.idokep.hu/images/elore3/figyikonok/hidegfront_fejfajas.png",
+      "warn_text": "Hidegfront",
+      "temp_max": "11",
+      "temp_min": "10"
+    },
+    {
+      "day": "22",
+      "time": "1797894000",
+      "sunrise": "1797920969",
+      "sunset": "1797951317",
+      "sky": "081",
+      "sky_title": "zápor",
+      "warn_icon": "https://androidapi.idokep.hu/images/elore3/figyikonok/szeles_nap.png",
+      "warn_text": "Szeles nap",
+      "temp_max": "9",
+      "temp_min": "8"
+    },
+    {
+      "day": "23",
+      "time": "1797980400",
+      "sunrise": "1798007396",
+      "sunset": "1798037750",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "9",
+      "temp_min": "6"
+    },
+    {
+      "day": "24",
+      "time": "1798066800",
+      "sunrise": "1798093821",
+      "sunset": "1798124186",
+      "sky": "022",
+      "sky_title": "közepesen felhős",
+      "temp_max": "8",
+      "temp_min": "4"
+    },
+    {
+      "day": "25",
+      "time": "1798153200",
+      "sunrise": "1798180243",
+      "sunset": "1798210624",
+      "sky": "022",
+      "sky_title": "közepesen felhős",
+      "temp_max": "8",
+      "temp_min": "3"
+    },
+    {
+      "day": "26",
+      "time": "1798239600",
+      "sunrise": "1798266662",
+      "sunset": "1798297065",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "7",
+      "temp_min": "2"
+    },
+    {
+      "day": "27",
+      "time": "1798326000",
+      "sunrise": "1798353078",
+      "sunset": "1798383509",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "5",
+      "temp_min": "2"
+    },
+    {
+      "day": "28",
+      "time": "1798412400",
+      "sunrise": "1798439491",
+      "sunset": "1798469955",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "temp_max": "6",
+      "temp_min": "2"
+    },
+    {
+      "day": "29",
+      "time": "1798498800",
+      "sunrise": "1798525902",
+      "sunset": "1798556404",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "8",
+      "temp_min": "3"
+    },
+    {
+      "day": "30",
+      "time": "1798585200",
+      "sunrise": "1798612310",
+      "sunset": "1798642855",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "8",
+      "temp_min": "3"
+    },
+    {
+      "day": "31",
+      "time": "1798671600",
+      "sunrise": "1798698715",
+      "sunset": "1798729308",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "temp_max": "7",
+      "temp_min": "3"
+    },
+    {
+      "day": "1",
+      "time": "1798758000",
+      "sunrise": "1798785117",
+      "sunset": "1798815764",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "7",
+      "temp_min": "2"
+    },
+    {
+      "day": "2",
+      "time": "1798844400",
+      "sunrise": "1798871516",
+      "sunset": "1798902222",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "3",
+      "temp_min": "1"
+    },
+    {
+      "day": "3",
+      "time": "1798930800",
+      "sunrise": "1798957912",
+      "sunset": "1798988682",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "temp_max": "4",
+      "temp_min": "2"
+    },
+    {
+      "day": "4",
+      "time": "1799017200",
+      "sunrise": "1799044305",
+      "sunset": "1799075144",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "temp_max": "5",
+      "temp_min": "2"
+    },
+    {
+      "day": "5",
+      "time": "1799103600",
+      "sunrise": "1799130696",
+      "sunset": "1799161609",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "temp_max": "6",
+      "temp_min": "3"
+    },
+    {
+      "day": "6",
+      "time": "1799190000",
+      "sunrise": "1799217084",
+      "sunset": "1799248075",
+      "sky": "023",
+      "sky_title": "erősen felhős",
+      "temp_max": "6",
+      "temp_min": "4"
+    },
+    {
+      "day": "7",
+      "time": "1799276400",
+      "sunrise": "1799303469",
+      "sunset": "1799334543",
+      "sky": "042",
+      "sky_title": "gyenge eső",
+      "temp_max": "4",
+      "temp_min": "4"
+    }
+  ],
+  "forecast_text": {
+    "front": "Melegfronti tünetek jelentkezhetnek"
+  },
+  "latitude": 47.4984,
+  "longitude": 19.0405
+}

@@ -5,6 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import probatio
+from aioidokep import (
+    IdokepConnectionError,
+    IdokepLocationNotFoundError,
+    IdokepParseError,
+    IdokepStationNotFoundError,
+    location_matches,
+    resolved_location,
+)
 from homeassistant.config_entries import (
     SOURCE_IMPORT,
     ConfigEntry,
@@ -17,9 +25,8 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_RADIUS
 from homeassistant.core import callback
 from homeassistant.helpers import selector
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import IdokepApiClient, IdokepApiClientCommunicationError, Page
+from .client import async_get_client
 from .const import (
     CONF_LOCATION,
     CONF_PRIORITY,
@@ -31,13 +38,7 @@ from .const import (
 )
 from .entity import location_unique_id
 from .observations import observation_area
-from .parser import (
-    IdokepParseError,
-    IdokepStationNotFoundError,
-    location_matches,
-    parse_current,
-)
-from .stations import async_fetch_station, station_user
+from .stations import station_user
 from .takeover import async_find_legacy_entries, takeover_data
 
 if TYPE_CHECKING:
@@ -77,12 +78,9 @@ OPTIONS_SCHEMA = probatio.Schema(
 
 
 async def async_resolve_location(hass: HomeAssistant, location: str) -> str:
-    """Return the name of the place Időkép serves for the location."""
-    client = IdokepApiClient(async_get_clientsession(hass), location)
-    html = await client.async_get_page(Page.CURRENT)
-    current = await hass.async_add_executor_job(parse_current, html, None)
-    resolved: str = current["location_name"]
-    return resolved
+    """Return the name of the location in the spelling of Időkép."""
+    forecast = await async_get_client(hass).get_forecast(location)
+    return resolved_location(location, forecast["location_name"])
 
 
 class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -113,8 +111,10 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         try:
             resolved = await async_resolve_location(self.hass, location)
-        except IdokepApiClientCommunicationError:
+        except IdokepConnectionError:
             errors["base"] = "cannot_connect"
+        except IdokepLocationNotFoundError:
+            errors[CONF_LOCATION] = "invalid_location"
         except IdokepParseError:
             errors["base"] = "cannot_read_data"
         except Exception:  # noqa: BLE001
@@ -197,7 +197,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Add a new location."""
-        resolved = ""
         errors: dict[str, str] = {}
         if user_input is not None:
             location = user_input[CONF_LOCATION].strip()
@@ -216,7 +215,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="location",
             data_schema=self.add_suggested_values_to_schema(DATA_SCHEMA, user_input),
             errors=errors,
-            description_placeholders={"resolved": resolved},
         )
 
     async def async_step_reconfigure(
@@ -224,7 +222,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Change the location of an existing entry."""
         entry = self._get_reconfigure_entry()
-        resolved = ""
         errors: dict[str, str] = {}
         if user_input is not None:
             location = user_input[CONF_LOCATION].strip()
@@ -253,7 +250,6 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
                 DATA_SCHEMA, user_input or dict(entry.data)
             ),
             errors=errors,
-            description_placeholders={"resolved": resolved},
         )
 
 
@@ -291,8 +287,8 @@ class IdokepStationFlow(ConfigSubentryFlow):
         if user_input is not None:
             user = station_user(user_input[CONF_USER])
             try:
-                station = await async_fetch_station(self.hass, user)
-            except IdokepApiClientCommunicationError:
+                station = await async_get_client(self.hass).get_station(user)
+            except IdokepConnectionError:
                 errors["base"] = "cannot_connect"
             except IdokepStationNotFoundError:
                 errors[CONF_USER] = "station_not_found"

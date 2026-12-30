@@ -12,7 +12,7 @@ from homeassistant.components.camera import (
 )
 
 from .const import RADAR_FRAMES_PER_SECOND
-from .entity import IdokepEntity
+from .entity import IdokepDescribedEntity
 from .radar import IdokepRadar, async_get_radar
 
 if TYPE_CHECKING:
@@ -49,8 +49,10 @@ async def async_setup_entry(
     )
 
 
-class IdokepRadarCamera(IdokepEntity, Camera):
+class IdokepRadarCamera(IdokepDescribedEntity[CameraEntityDescription], Camera):
     """The latest radar image, downloaded only while somebody looks at it."""
+
+    entity_description: CameraEntityDescription
 
     def __init__(
         self,
@@ -59,17 +61,13 @@ class IdokepRadarCamera(IdokepEntity, Camera):
         radar: IdokepRadar,
     ) -> None:
         """Initialize the camera."""
-        super().__init__(coordinator)
+        super().__init__(coordinator, entity_description)
         Camera.__init__(self)
-        self.entity_description = entity_description
         self._radar = radar
-        self._attr_unique_id = (
-            f"{coordinator.config_entry.entry_id}_{entity_description.key}"
-        )
 
     @property
     def available(self) -> bool:
-        """The radar does not depend on the pages of the location."""
+        """The radar does not depend on the weather of the location."""
         return True
 
     async def async_camera_image(

@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from aioidokep import (
+    IdokepConnectionError,
+    IdokepRateLimitError,
+)
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.idokep_hu.api import IdokepApiClientCommunicationError, Page
+from .conftest import Page
 
 
 async def test_diagnostics(
@@ -20,11 +24,7 @@ async def test_diagnostics(
     pages: dict,
 ) -> None:
     """Diagnostics keep useful weather data without raw text or location clues."""
-    pages[Page.HOURLY] += (
-        '<div class="genericHourlyAlert"><a class="hover-over" '
-        'data-bs-content="Sárga figyelmeztetés: Budapest">'
-        '<img class="forecast-alert-icon" src="/Budapest.svg"></a></div>'
-    )
+    pages[Page.CURRENT] = pages[Page.CURRENT].replace("sűrű ködre", "Budapest")
     entry = await setup_integration()
 
     result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
@@ -33,16 +33,11 @@ async def test_diagnostics(
     assert "location_name" not in result["data"]
     assert result["coordinator"]["last_update_success"] is True
     assert result["coordinator"]["last_exception"] is None
-    assert result["coordinator"]["failed_sections"] == []
-    assert result["coordinator"]["section_retry_after"] == {}
-    assert set(result["coordinator"]["section_fetched_at"]) == {
-        "elorejelzes",
-        "30napos",
-        "current_weather",
-        "weather",
-    }
+    assert result["coordinator"]["forecast_failed"] is False
+    assert result["coordinator"]["forecast_retry_after"] is None
+    assert result["coordinator"]["forecast_fetched_at"] == "2026-12-18T16:30:00+00:00"
     assert result["data"]["temperature"] == 7
-    assert result["data"]["hourly_forecast"]["count"] == 36
+    assert result["data"]["hourly_forecast"]["count"] == 37
     assert len(result["data"]["daily_forecast"]["first"]) == 3
     assert result["data"]["alert_counts_by_level"] == {
         "yellow": 1,
@@ -50,10 +45,27 @@ async def test_diagnostics(
         "red": 0,
     }
     assert result["data"]["alert_levels"]["fog"]["today"] == "yellow"
+    assert result["data"]["alerts_complete"] is True
     assert "sunrise" not in result["data"]
 
-    pages[Page.CURRENT] = IdokepApiClientCommunicationError("private detail")
+    pages[Page.CURRENT] = IdokepConnectionError("private detail")
     await entry.runtime_data.coordinator.async_refresh()
     result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert "private detail" not in repr(result)
     assert "Budapest" not in repr(result)
+
+
+async def test_diagnostics_without_optional_data(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    setup_integration: Callable,
+    pages: dict,
+) -> None:
+    """Missing parts are left out."""
+    pages[Page.CURRENT] = '{"temp": 7}'
+    pages[Page.FORECAST] = IdokepRateLimitError(600)
+    entry = await setup_integration()
+    result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert result["data"] == {"temperature": 7, "condition": None}
+    assert result["coordinator"]["forecast_fetched_at"] is None
+    assert result["coordinator"]["forecast_retry_after"] == "2026-12-18T16:40:00+00:00"

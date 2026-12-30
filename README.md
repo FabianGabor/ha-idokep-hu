@@ -19,11 +19,9 @@
   <a href="#felhasználási-példák">Automatizálási példák</a>
 </p>
 
-## Tervezz egy hónapra előre
+## Tervezz három hétre előre
 
-A következő 36 órát óránként látod, a következő 30 napot naponta: hőmérséklet, csapadék, szél, és az is, mikor várható köd, hidegfront vagy szeles nap.
-
-<img alt="Napi legmagasabb és legalacsonyabb hőmérséklet, csapadék és időjárási jelenségek a következő 30 napra" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu/main/docs/images/30-nap-sotet.webp">
+A következő 36 órát óránként látod hőmérséklettel, csapadékeséllyel és széllel, a következő 21 napot naponta, és azt is, mikor várható köd, hidegfront vagy szeles nap.
 
 ## Tudd meg, mielőtt odaér
 
@@ -124,7 +122,7 @@ Másold a `custom_components/idokep_hu` mappát a Home Assistant konfigurációs
 |---|---|
 | **Helyszín** | A település neve úgy, ahogy az idokep.hu címében szerepel, pl. `Budapest`, `Győr`, `Szentendre` (a `https://www.idokep.hu/idojaras/Győr` oldal alapján). Ékezetekkel és anélkül is megadható. Budapesti kerület: `Budapest XI. ker`; a `Budapest XI. kerület`, `Budapest 11. kerület` és `XI. kerület` alak is jó. |
 
-Mentéskor az integráció lekéri a helyszín oldalát. Ha a webhely nem érhető el, vagy az Időkép nem ismeri a települést, hibaüzenetet kapsz. Ilyenkor az Időkép ugyanis csendben Budapest adatait adná vissza. Sikeres beállításkor az integráció kiírja a felismert helyszínt, és a bejegyzés is ezt a nevet kapja.
+Mentéskor az integráció lekéri a helyszín előrejelzését. Ha az Időkép nem érhető el, vagy nem ismeri a települést, hibaüzenetet kapsz. Sikeres beállításkor az integráció kiírja a felismert helyszínt, és a bejegyzés is ezt a nevet kapja.
 
 Több helyszín is felvehető, mindegyik külön bejegyzésként. Ugyanaz a helyszín csak egyszer adható hozzá. A budapesti kerületek külön helyszínek, saját adatokkal.
 
@@ -142,7 +140,7 @@ Egy helyszínhez az Időkép felhasználóinak időjárás-állomásait is felve
 
 Egy helyszínhez több állomás is tartozhat, és az állomásnak nem kell a településen lennie. Törölni ugyanitt, az állomás **⋮** menüjében tudod.
 
-Ha több állomást adsz hozzá, a helyszín *Mért…* szenzorai automatikusan átváltanak a következőre, amikor egy állomásnak már nincs 1 óránál frissebb adata. Alapból a hozzáadás sorrendje számít. Ha mást szeretnél, az állomásnál válaszd a **Sorrend módosítása** lehetőséget, és add meg, hányadik legyen az állomás.
+Ha több állomást adsz hozzá, a helyszín közös mérési szenzorai automatikusan átváltanak a következőre, amikor egy állomásnak már nincs 1 óránál frissebb adata. Alapból a hozzáadás sorrendje számít. Ha mást szeretnél, az állomásnál válaszd a **Sorrend módosítása** lehetőséget, és add meg, hányadik legyen az állomás.
 
 ### Észlelések területe
 
@@ -162,11 +160,11 @@ A korábban létrehozott entitások megtartják az azonosítójukat, ezért a k�
 
 | Entitás | Leírás |
 |---|---|
-| `weather.idokep_<település>` | Aktuális állapot és hőmérséklet, óránkénti és napi előrejelzés (`weather.get_forecasts` akcióval kérhető le). Napsütéses állapot napnyugta után `clear-night`-ként jelenik meg. |
+| `weather.idokep_<település>` | Aktuális állapot és hőmérséklet, óránkénti és napi előrejelzés (`weather.get_forecasts` akcióval kérhető le). Napnyugta után a derült idő `clear-night`-ként jelenik meg, a jelenlegi állapotnál és az óránkénti előrejelzésben is, a részben felhős idő ikonján pedig a nap helyén hold van. |
 
-Az óránkénti előrejelzés a szelet is tartalmazza: `wind_bearing` az irány fokban (ahonnan a szél fúj), `wind_description` az Időkép saját szövege, pl. „Mérsékelt déli szél”. A `wind_speed` a szélsebesség km/h-ban, az Időkép mobilalkalmazásának nem hivatalos API-jából. Ha az API egy óránál tovább nem érhető el, a `wind_speed` hiányzik, a többi adat megmarad.
+Az óránkénti előrejelzés a szelet is tartalmazza: `wind_bearing` az irány fokban (ahonnan a szél fúj), `wind_speed` a szélsebesség km/h-ban.
 
-További attribútumok: `precipitation` (a mai napra várt csapadék, mm; esti újraindítás után éjfélig üres), `precipitation_probability` (az aktuális órára, %), `short_forecast` (rövid szöveges előrejelzés).
+További attribútumok: `precipitation_probability` (az aktuális órára, %), `short_forecast` (rövid szöveges előrejelzés).
 
 ### Szenzorok
 
@@ -174,11 +172,11 @@ További attribútumok: `precipitation` (a mai napra várt csapadék, mm; esti �
 |---|---|
 | Hőmérséklet | Aktuális hőmérséklet (°C) |
 | Időjárási állapot | Időjárási állapot (Home Assistant állapotkód, pl. `cloudy`) |
-| Időjárás leírása | Az Időkép eredeti magyar szövege. **Alapértelmezetten kikapcsolva.** |
+| Időjárás leírása | Az állapot az Időkép saját szavaival, pl. „Erősen felhős”. **Alapértelmezetten kikapcsolva.** |
 | Napkelte / Napnyugta | Napkelte és napnyugta időpontja |
 | Rövid előrejelzés | Rövid szöveges előrejelzés |
 | Mai / Holnapi időjárási jelenség | A napi előrejelzésben mára, illetve holnapra jelzett időjárási jelenség az Időkép saját szövegével, pl. „Köd” vagy „Szeles nap”. Ha nincs ilyen, „Nincs” (`none`). A `phenomena` attribútumban a jelenségek dátuma (`date`), típusa (`type`) és szövege (`description`) szerepel |
-| Következő időjárási jelenség | A legközelebbi (akár mai) jelzett jelenség. A napja a `date` attribútumban van, a `phenomena` attribútum a következő kb. két hét összes jelenségét felsorolja |
+| Következő időjárási jelenség | A legközelebbi (akár mai) jelzett jelenség. A napja a `date` attribútumban van, a `phenomena` attribútum a következő három hét összes jelenségét felsorolja |
 | Zivatar-, Szél-, Eső-, Ónoseső-, Hófúvás-, Havazás-, Köd-, Fagy- és Hőségriasztás | Típusonként egy szenzor, állapota az adott riasztás szintje: „Nincs” (`none`), „Sárga” (`yellow`), „Narancs” (`orange`) vagy „Piros” (`red`). A `now` attribútum a pillanatnyi, a `today` a mai szint, az állapot a kettő közül a magasabb. Részletek: [WEATHER_ALERTS.md](WEATHER_ALERTS.md) |
 
 ### Radar (kamera)
@@ -214,7 +212,7 @@ Minden hozzáadott állomás külön „Időkép <hely> (<felhasználónév>)”
 
 Az 1 óránál régebbi mérés nem jelenik meg: ha az állomás leáll, a szenzorai „nem elérhető” állapotba kerülnek, az *Utolsó mérés* pedig mutatja, mikor küldött adatot utoljára (legfeljebb egy napra visszamenőleg).
 
-Legalább két állomásnál a helyszín „Időkép <település>” eszközén közös szenzorok is létrejönnek: *Mért hőmérséklet*, *Mért páratartalom*, *Mért légnyomás*, *Mért szélirány*, *Mért szélerő*, *Mért széllökés*, *Mért csapadékintenzitás* és *Mért 24 órás csapadék*. Mindegyik a sorrendben az első olyan állomás értékét mutatja, amelyiknek 1 óránál frissebb mérése van, ezért a különböző értékek más-más állomásról is származhatnak. A `station` attribútum mutatja, melyikről. Ha az előrébb álló állomás újra küld adatot, a szenzor visszavált rá. Egy-egy sikertelen lekérdezés miatt nem vált. Ha csak egy állomás marad, a közös szenzorok törlődnek.
+Legalább két állomásnál a helyszín „Időkép <település>” eszközén közös szenzorok is létrejönnek: *Mért hőmérséklet*, *Páratartalom*, *Légnyomás*, *Szélirány*, *Szélerő*, *Széllökés*, *Csapadékintenzitás* és *24 órás csapadék*. A „mért” szó csak a hőmérsékletnél szerepel, mert ott az Időkép saját, *Hőmérséklet* nevű értékétől különbözteti meg az állomásokét. Mindegyik közös szenzor a sorrendben az első olyan állomás értékét mutatja, amelyiknek 1 óránál frissebb mérése van, ezért a különböző értékek más-más állomásról is származhatnak. A `station` attribútum mutatja, melyikről. Ha az előrébb álló állomás újra küld adatot, a szenzor visszavált rá. Egy-egy sikertelen lekérdezés miatt nem vált. Ha csak egy állomás marad, a közös szenzorok törlődnek.
 
 ### Észlelések (térkép)
 
@@ -241,7 +239,7 @@ Az ikonokat a böngésző közvetlenül az idokep.hu-ról tölti be. Az észlel�
 
 | Entitás | Leírás |
 |---|---|
-| Időjárási riasztás | Bármilyen figyelmeztetés aktív. Attribútumok: `alert_count`, `yellow_alerts`, `orange_alerts`, `red_alerts`, `alerts` |
+| Időjárási riasztás | Bármilyen figyelmeztetés aktív. Attribútumok: `alert_count`, `yellow_alerts`, `orange_alerts`, `red_alerts`, `alert_text`, `alerts` |
 | Sárga / Narancs / Piros időjárási riasztás | Az adott szintű figyelmeztetés aktív. Attribútumok: `alert_count`, `alerts` |
 | Vihar várható az elkövetkező órában | Zivatar várható a következő órában |
 | Elérhetőség | Diagnosztikai szenzor: sikeres volt-e az utolsó frissítés |
@@ -256,30 +254,27 @@ A radarhoz és az észlelések térképéhez a Home Assistant saját **Kép enti
 
 ## Honnan származnak az adatok?
 
-Az Időkép nem kínál hivatalos, nyilvános API-t. Az integráció ezért elsősorban a nyilvános weboldalakat olvassa be (HTML feldolgozás), a típusonkénti riasztásokat, az óránkénti szélsebességet és az időjárás-állomások méréseit pedig az Időkép mobilalkalmazásának nem hivatalos API-jából kéri le. Hogy ez mivel jár, az [Ismert korlátok](#ismert-korlátok) között olvasható.
+Az Időkép nem kínál hivatalos, nyilvános API-t. Az integráció az Időkép mobilalkalmazásának nem hivatalos API-jából kéri le az időjárást, az előrejelzést, a riasztásokat és az állomások méréseit; a weboldalakat nem dolgozza fel. A radar és az észlelések az idokep.hu kész kép-, videó- és adatfájljaiból származnak. Hogy ez mivel jár, az [Ismert korlátok](#ismert-korlátok) között olvasható.
 
 ## Adatfrissítés
 
-| Oldal | Tartalom | Frissítés |
+| Forrás | Tartalom | Frissítés |
 |---|---|---|
-| `/idojaras/<helyszín>` | Aktuális időjárás, napkelte és napnyugta, mai csapadék, napi időjárási jelenségek | 15 percenként |
-| `/elorejelzes/<helyszín>` | Óránkénti előrejelzés és figyelmeztetések | 30 percenként |
-| Mobil API (`current_weather`) | Riasztási szintek típusonként | 15 percenként |
-| `/30napos/<helyszín>` | Napi előrejelzés | 60 percenként |
-| Mobil API (`weather`) | Óránkénti szélsebesség | 30 percenként |
+| Mobil API (`current_weather`) | Aktuális időjárás és riasztási szintek | 15 percenként |
+| Mobil API (`weather`) | Óránkénti és napi előrejelzés, időjárási jelenségek, napkelte és napnyugta | 30 percenként, és az óraforduló után pár perccel |
 | Mobil API (`station_measurements`) | Az időjárás-állomások mérései | 10 percenként, állomásonként |
 | Időkép-térkép | Észlelések | 5 percenként, minden helyszínhez együtt egyszer |
 | Radarkép és radarvideó | Országos radar | Csak megtekintéskor, legfeljebb 5 percenként |
 
-Indításkor egyszer minden oldal letöltődik, utána rendszerint 15 percenként frissül az aktuális oldal és a riasztási szintek; amikor esedékes, az előrejelzésoldalak is letöltődnek. Az Időkép saját frissítési gyakorisága nem ismert. A feldolgozás a Home Assistant eseményhurkán kívül fut, és csak a ténylegesen megváltozott adatok kerülnek az adatbázisba.
+Az Időkép az órás előrejelzést az óraforduló körül újítja meg, az API ezt akár 5 perccel később adja, ezért a Home Assistant néhány percig, legfeljebb nagyjából 20 percig eltérhet a weboldaltól. A feldolgozás a Home Assistant eseményhurkán kívül fut, és csak a ténylegesen megváltozott adatok kerülnek az adatbázisba.
 
-Ha valamelyik előrejelzés-oldal átmenetileg nem érhető el, az utolsó sikeres adat legfeljebb 1 óráig (órás oldal) vagy 26 óráig (napi oldal) használható; ezután az elavult előrejelzés kimarad. Friss órás adatok nélkül a riasztást és zivatar-előrejelzést jelző bináris szenzorok „nem elérhető” állapotba kerülnek, nem jeleznek tévesen. A mobil API kiesése csak a típusonkénti riasztásszenzorokat, az állomásokat és a szélsebességet érinti: legfeljebb 1 óráig (a riasztási szint legkésőbb éjfélig) az utolsó ismert érték, utána a riasztásszenzorok „nem elérhető” állapotba kerülnek, a szélsebesség pedig kimarad az előrejelzésből. Ha az aktuális időjárás oldala nem érhető el, az időjárási entitás is „nem elérhető” lesz, és a következő sikeres frissítéskor magától helyreáll.
+Ha az előrejelzés átmenetileg nem érhető el, az utolsó sikeres óránkénti adat legfeljebb 1 óráig, a napi legfeljebb 26 óráig használható; ezután kimarad, és a vihart előre jelző bináris szenzor „nem elérhető” állapotba kerül. Ha az aktuális időjárás nem érhető el, az időjárási entitás és a riasztások is „nem elérhető” állapotba kerülnek, és a következő sikeres frissítéskor maguktól helyreállnak.
 
 ## Felhasználási példák
 
 - Értesítés narancs vagy piros figyelmeztetés esetén
 - Redőny vagy napellenző behúzása, ha zivatar várható a következő órában
-- Öntözés kihagyása, ha a mai napra csapadék várható
+- Öntözés kihagyása, ha ma valószínűleg esik
 - Időjárás-kártya a műszerfalon óránkénti vagy napi előrejelzéssel
 
 ```yaml
@@ -298,12 +293,19 @@ automation:
     triggers:
       - trigger: time
         at: "06:00:00"
-    conditions:
+    actions:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.idokep_budapest
+        data:
+          type: hourly
+        response_variable: elorejelzes
       - condition: template
         value_template: >
-          {% set precipitation = state_attr('weather.idokep_budapest', 'precipitation') %}
-          {{ precipitation is number and precipitation < 2 }}
-    actions:
+          {% set forecast = elorejelzes.get('weather.idokep_budapest', {}).get('forecast') or [] %}
+          {% set esely = forecast | selectattr('datetime', 'search', '^' ~ now().date().isoformat())
+             | map(attribute='precipitation_probability') | select('number') | list %}
+          {{ esely | length > 0 and esely | max < 50 }}
       - action: switch.turn_on
         target:
           entity_id: switch.ontozes
@@ -334,13 +336,14 @@ actions:
 
 ## Ismert korlátok
 
-- Az adatok weboldalról származnak. Ha az Időkép megváltoztatja az oldal felépítését, a feldolgozás elromolhat. Ha az aktuális oldal nem olvasható, az időjárási adatok nem érhetők el, és a Home Assistant naplója jelzi a hibát.
-- A típusonkénti riasztások, az óránkénti szélsebesség és az állomások mérései az Időkép mobilalkalmazásának nem hivatalos API-jából származnak, amely bármikor megváltozhat vagy megszűnhet. A többi entitás ettől függetlenül működik.
+- Az adatok az Időkép mobilalkalmazásának nem hivatalos API-jából származnak, amely bármikor megváltozhat vagy megszűnhet. Ha a válasz nem olvasható, az időjárási adatok nem érhetők el, és a Home Assistant naplója jelzi a hibát.
+- Az API nem ad várható csapadékmennyiséget (mm), csak óránkénti csapadékesélyt, és az előrejelzése 21 napos.
+- Este az Időkép már a holnapi nappal kezdheti a napi előrejelzést. Az integráció ilyenkor éjfélig megőrzi a mai jelenségeket, a napkeltét és a napnyugtát; ha este indul újra a Home Assistant, ezek éjfélig ismeretlenek lehetnek.
 - Az állomások magánszemélyek műszerei, a méréseiket az integráció csak a nyilvánvalóan hibás értékek kiszűrésével adja tovább.
-- Csak magyarországi települések támogatottak. Ismeretlen helyszínnél az Időkép más település (gyakran Budapest) adatait adhatja; az integráció ezt felismeri, elutasítja a hibás adatot, és javítási figyelmeztetést jelenít meg.
+- Csak magyarországi települések támogatottak. Ismeretlen helyszínnél az integráció javítási figyelmeztetést jelenít meg.
 - A helyszín hőmérsékletei egész fokban érhetők el (az állomások mérései tizedesekkel).
-- Óránkénti csapadékmennyiség (mm) az oldalon általában nincs, ezért az óránkénti előrejelzésben többnyire csak a csapadék valószínűsége szerepel.
-- Az óránkénti előrejelzésben nincs széllökés. A szélsebesség mértékegységét az Időkép nem közli; az értékek nagyságrendje és a szöveges leírások alapján km/h. A szöveges leírást a Home Assistant beépített időjárás-kártyája nem jeleníti meg.
+- A weboldal egyes óráknál azt is kiírja, hogy „eső viharos széllel”; az API ugyanezekre az órákra csak annyit ad, hogy „eső”.
+- Az óránkénti előrejelzésben nincs széllökés. A szélsebesség mértékegységét az Időkép nem közli; az értékek nagyságrendje és a weboldal szöveges leírásai alapján km/h.
 - A figyelmeztetések szövege magyar nyelvű, ahogy az Időképen megjelenik.
 - Ha az Időkép olyan időjárási állapotot jelez, amelyet az integráció még nem ismer, az állapot üres lesz, és a naplóban egyszer figyelmeztetés jelenik meg. Kérlek, jelezd ezt egy issue-ban.
 
@@ -349,9 +352,9 @@ actions:
 - **Az entitások nem elérhetők:** nézd meg az *Elérhetőség* szenzort és a Home Assistant naplót. Átmeneti hálózati hibánál az integráció magától helyreáll.
 - **„Az Időkép adatai nem olvashatók” hiba beállításkor vagy feldolgozási hiba a naplóban:** próbáld újra később. Ha a hiba tartós és már a legújabb verziót használod, jelentsd a problémát a GitHubon.
 - **„Az Időkép nem ismeri a helyszínt” figyelmeztetés:** a helyszín neve nem egyezik az Időkép által ismerttel. Javítsd a bejegyzés újrakonfigurálásával.
-- **A weboldalon frissebb az előrejelzés:** a Home Assistant a következő ütemezett lekérésig a korábbi előrejelzést mutatja. Ellenőrzéshez töltsd újra az Időkép bejegyzést, majd kérd le újra a napi vagy órás adatokat a `weather.get_forecasts` akcióval.
-- **A beállítás kapcsolódási hibával megáll:** ellenőrizd, hogy a Home Assistant eléri-e a `https://www.idokep.hu` címet.
-- **Csak a típusonkénti riasztások vagy az állomások nem elérhetők:** ezekhez a Home Assistantnak a `https://androidapi.idokep.hu` címet is el kell érnie.
+- **Az idokep.hu oldalán frissebb az előrejelzés:** a Home Assistant a következő ütemezett lekérésig a korábbi előrejelzést mutatja. Ellenőrzéshez töltsd újra az Időkép bejegyzést, majd kérd le újra a napi vagy órás adatokat a `weather.get_forecasts` akcióval.
+- **A beállítás kapcsolódási hibával megáll:** ellenőrizd, hogy a Home Assistant eléri-e a `https://androidapi.idokep.hu` címet.
+- **Csak a radar vagy az észlelések nem elérhetők:** ezekhez a Home Assistantnak a `https://www.idokep.hu` és a `https://cdn.idokep.hu` címet is el kell érnie.
 - **Az átvett helyszínnél „még használatban van” hiba látszik:** az integráció magától újrapróbálja. Ha pár perc múlva is ezt látod, indítsd újra a Home Assistantot.
 - **Hibabejelentéshez:** töltsd le a diagnosztikai adatokat (bejegyzés menüje > **Diagnosztika letöltése**), és kapcsold be a részletes naplózást:
 
@@ -387,7 +390,14 @@ A korábbi [HA-Idokep](https://github.com/FabianGabor/HA-Idokep) integráció az
 
 **Amit kézzel kell átírni, ha használod:** az `integration_entities('idokep')` sablon és a `custom_components.idokep` naplózási beállítás, mindkettőben `idokep_hu` lesz az új azonosító.
 
-**Ha 2026.12.0 előtti verzióról váltasz:** az időjárás entitás `precipitation` attribútuma a mai napra várt csapadék. A 2026.12.1 béta verzióinak veszélyjelzés entitásait az időjárási jelenségek szenzorai váltották fel, ezért nem kerülnek át.
+**Ami megszűnt:** ez az integráció már csak az Időkép API-ját használja, amelyből néhány adat hiányzik:
+
+- a várható csapadék mennyisége (az időjárás entitás `precipitation` attribútuma és a napi előrejelzés `precipitation` mezője); helyette az óránkénti `precipitation_probability` használható,
+- a napi előrejelzés 22–30. napja,
+- a szél szöveges leírása (`wind_description`); a `wind_speed` és a `wind_bearing` megmaradt,
+- a riasztások ikonja (`icon_url`, mindig üres).
+
+**Ha a 2026.12.1 béta verzióit használtad:** a veszélyjelzés entitásait az időjárási jelenségek szenzorai váltották fel, ezért nem kerülnek át.
 
 Ha az 5 perc letelte előtt törlöd az új bejegyzést, minden visszakerül a régihez. Ha az átvétel félbeszakad, például áramszünet miatt, a következő indításkor magától folytatódik.
 

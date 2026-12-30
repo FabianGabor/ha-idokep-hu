@@ -6,6 +6,13 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from aioidokep import (
+    API_ALERT_LEVELS,
+    API_ALERT_TYPES,
+    BUDAPEST_TZ,
+    CONDITIONS,
+    map_condition,
+)
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -29,19 +36,12 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import ATTRIBUTION, DOMAIN, STATION_UPDATE_INTERVAL
-from .entity import IdokepEntity, location_device_info
+from .const import DOMAIN, STATION_UPDATE_INTERVAL
+from .entity import IdokepBaseEntity, IdokepDescribedEntity, location_device_info
 from .observations import (
     IdokepObservationCoordinator,
     async_get_observation_coordinator,
     nearby_observations,
-)
-from .parser import (
-    API_ALERT_LEVELS,
-    API_ALERT_TYPES,
-    BUDAPEST_TZ,
-    CONDITIONS,
-    map_condition,
 )
 from .stations import IdokepStationCoordinator, preferred_station
 
@@ -49,11 +49,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import date, datetime
 
+    from aioidokep import DailyWarning
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
+    from .models import WeatherData
 
 PARALLEL_UPDATES = 0
 
@@ -62,8 +63,8 @@ PARALLEL_UPDATES = 0
 class IdokepSensorEntityDescription(SensorEntityDescription):
     """Describes an Időkép sensor."""
 
-    value_fn: Callable[[dict[str, Any]], str | int | date | datetime | None]
-    attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    value_fn: Callable[[WeatherData], str | int | date | datetime | None]
+    attrs_fn: Callable[[WeatherData], dict[str, Any]] | None = None
     required_key: str | None = None
 
 
@@ -75,7 +76,7 @@ def _today() -> date:
     return dt_util.utcnow().astimezone(BUDAPEST_TZ).date()
 
 
-def _phenomena_on(data: dict[str, Any], days_ahead: int) -> list[dict[str, Any]] | None:
+def _phenomena_on(data: WeatherData, days_ahead: int) -> list[DailyWarning] | None:
     """Return the phenomena of today (0) or a later day, None if not covered."""
     day = (_today() + timedelta(days=days_ahead)).isoformat()
     if day < data["daily_warnings_from"]:
@@ -83,36 +84,36 @@ def _phenomena_on(data: dict[str, Any], days_ahead: int) -> list[dict[str, Any]]
     return [w for w in data["daily_warnings"] if w["date"] == day]
 
 
-def _upcoming_phenomena(data: dict[str, Any]) -> list[dict[str, Any]]:
+def _upcoming_phenomena(data: WeatherData) -> list[DailyWarning]:
     today = _today().isoformat()
     return [w for w in data["daily_warnings"] if w["date"] >= today]
 
 
-def _describe(phenomena: list[dict[str, Any]]) -> str:
+def _describe(phenomena: list[DailyWarning]) -> str:
     """Return Időkép's texts, or NO_PHENOMENON for a day without any."""
     return ", ".join(dict.fromkeys(p["description"] for p in phenomena)) or (
         NO_PHENOMENON
     )
 
 
-def _day_value(days_ahead: int) -> Callable[[dict[str, Any]], str | None]:
-    def value(data: dict[str, Any]) -> str | None:
+def _day_value(days_ahead: int) -> Callable[[WeatherData], str | None]:
+    def value(data: WeatherData) -> str | None:
         phenomena = _phenomena_on(data, days_ahead)
         return None if phenomena is None else _describe(phenomena)
 
     return value
 
 
-def _day_attrs(days_ahead: int) -> Callable[[dict[str, Any]], dict[str, Any]]:
+def _day_attrs(days_ahead: int) -> Callable[[WeatherData], dict[str, Any]]:
     return lambda data: {"phenomena": _phenomena_on(data, days_ahead)}
 
 
-def _next_value(data: dict[str, Any]) -> str:
+def _next_value(data: WeatherData) -> str:
     upcoming = _upcoming_phenomena(data)
     return _describe([p for p in upcoming if p["date"] == upcoming[0]["date"]])
 
 
-def _next_attrs(data: dict[str, Any]) -> dict[str, Any]:
+def _next_attrs(data: WeatherData) -> dict[str, Any]:
     upcoming = _upcoming_phenomena(data)
     return {
         "date": upcoming[0]["date"] if upcoming else None,
@@ -120,18 +121,25 @@ def _next_attrs(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _get(key: str) -> Callable[[dict[str, Any]], Any]:
+def _get(key: str) -> Callable[[WeatherData], Any]:
     return lambda data: data.get(key)
 
 
-def _alert_level(alert_type: str) -> Callable[[dict[str, Any]], str | None]:
-    return lambda data: data["alert_levels"].get(alert_type, {}).get("level")
+def _alert_level(alert_type: str) -> Callable[[WeatherData], str | None]:
+    def value(data: WeatherData) -> str | None:
+        levels = data["alerts"]["alert_levels"].get(alert_type)
+        return None if levels is None else levels["level"]
+
+    return value
 
 
-def _alert_attrs(alert_type: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    def attrs(data: dict[str, Any]) -> dict[str, Any]:
-        levels = data["alert_levels"].get(alert_type, {})
-        return {period: levels.get(period) for period in ("now", "today")}
+def _alert_attrs(alert_type: str) -> Callable[[WeatherData], dict[str, Any]]:
+    def attrs(data: WeatherData) -> dict[str, Any]:
+        levels = data["alerts"]["alert_levels"].get(alert_type)
+        return {
+            "now": None if levels is None else levels["now"],
+            "today": None if levels is None else levels["today"],
+        }
 
     return attrs
 
@@ -200,7 +208,7 @@ SENSOR_DESCRIPTIONS: tuple[IdokepSensorEntityDescription, ...] = (
             options=list(API_ALERT_LEVELS),
             value_fn=_alert_level(alert_type),
             attrs_fn=_alert_attrs(alert_type),
-            required_key="alert_levels",
+            required_key="alerts",
         )
         for alert_type in API_ALERT_TYPES.values()
     ),
@@ -373,23 +381,11 @@ def _async_add_measured(
         entry.async_on_unload(station.async_add_listener(add_new))
 
 
-class IdokepSensor(IdokepEntity, SensorEntity):
+class IdokepSensor(IdokepDescribedEntity[IdokepSensorEntityDescription], SensorEntity):
     """Időkép sensor."""
 
     entity_description: IdokepSensorEntityDescription
     _unrecorded_attributes = frozenset({"phenomena"})
-
-    def __init__(
-        self,
-        coordinator: IdokepDataUpdateCoordinator,
-        entity_description: IdokepSensorEntityDescription,
-    ) -> None:
-        """Initialize the sensor."""
-        super().__init__(coordinator)
-        self.entity_description = entity_description
-        self._attr_unique_id = (
-            f"{coordinator.config_entry.entry_id}_{entity_description.key}"
-        )
 
     @property
     def available(self) -> bool:
@@ -411,14 +407,11 @@ class IdokepSensor(IdokepEntity, SensorEntity):
 
 
 class IdokepNearestObservationSensor(
-    CoordinatorEntity[IdokepObservationCoordinator], SensorEntity
+    IdokepBaseEntity, CoordinatorEntity[IdokepObservationCoordinator], SensorEntity
 ):
     """What the observer nearest to the configured point reports."""
 
-    _attr_attribution = ATTRIBUTION
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_has_entity_name = True
-
     _attr_translation_key = "nearest_observation"
 
     def __init__(
@@ -456,11 +449,10 @@ class IdokepNearestObservationSensor(
         }
 
 
-class IdokepStationSensor(CoordinatorEntity[IdokepStationCoordinator], SensorEntity):
-    """A value measured by a weather station."""
-
-    _attr_attribution = ATTRIBUTION
-    _attr_has_entity_name = True
+class IdokepStationEntity(
+    IdokepBaseEntity, CoordinatorEntity[IdokepStationCoordinator], SensorEntity
+):
+    """Base of the sensors of a weather station."""
 
     def __init__(
         self,
@@ -474,6 +466,10 @@ class IdokepStationSensor(CoordinatorEntity[IdokepStationCoordinator], SensorEnt
         self._attr_unique_id = (
             f"{coordinator.subentry.subentry_id}_{entity_description.key}"
         )
+
+
+class IdokepStationSensor(IdokepStationEntity):
+    """A value measured by a weather station."""
 
     @property
     def available(self) -> bool:
@@ -492,7 +488,7 @@ class IdokepStationSensor(CoordinatorEntity[IdokepStationCoordinator], SensorEnt
         return value
 
 
-class IdokepStationTimeSensor(IdokepStationSensor):
+class IdokepStationTimeSensor(IdokepStationEntity):
     """When the station last sent something, also shown while it is offline."""
 
     @property
@@ -504,13 +500,13 @@ class IdokepStationTimeSensor(IdokepStationSensor):
         )
 
     @property
-    def native_value(self) -> datetime | None:  # type: ignore[override]
+    def native_value(self) -> datetime | None:
         """Return the time of the newest measurement."""
         measured_at: datetime | None = self.coordinator.data["measured_at"]
         return measured_at
 
 
-class IdokepMeasuredSensor(SensorEntity):
+class IdokepMeasuredSensor(IdokepBaseEntity, SensorEntity):
     """
     A value measured near the location, whichever station has it.
 
@@ -519,8 +515,6 @@ class IdokepMeasuredSensor(SensorEntity):
     cause a switch.
     """
 
-    _attr_attribution = ATTRIBUTION
-    _attr_has_entity_name = True
     _attr_should_poll = False
 
     def __init__(

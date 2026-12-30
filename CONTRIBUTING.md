@@ -50,18 +50,18 @@ A projekt konténeres fejlesztői környezetet tartalmaz, amely Visual Studio Co
 
 ## Tesztek
 
-A tesztek a [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) csomagot használják. Telepítsd az [uv](https://docs.astral.sh/uv/getting-started/installation/) eszközt, majd futtasd a `uv sync --locked` vagy a `make install` parancsot. Python 3.14.2 vagy újabb 3.14-es verzió szükséges; Windowson WSL-t vagy a fejlesztői konténert használd. A teljes ellenőrzést a `make all` paranccsal indíthatod. A feldolgozók tesztjei a `tests/fixtures` mappába mentett idokep.hu-oldalakkal futnak. Ha az Időkép megváltoztatja az oldalak szerkezetét, frissítsd ezeket és a tesztek elvárásait.
+A tesztek a [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) csomagot használják. Telepítsd az [uv](https://docs.astral.sh/uv/getting-started/installation/) eszközt, majd futtasd a `uv sync --locked` vagy a `make install` parancsot. Python 3.14.2 vagy újabb 3.14-es verzió szükséges; Windowson WSL-t vagy a fejlesztői konténert használd. A teljes ellenőrzést a `make all` paranccsal indíthatod. A feldolgozók tesztjei a `tests/fixtures` mappában lévő API-válaszokkal futnak. Ha az Időkép megváltoztatja a válaszok szerkezetét, frissítsd ezeket és a tesztek elvárásait.
 
 Az irányítópult-kártyák külön repóban vannak: [ha-skyscape-cards](https://github.com/FabianGabor/ha-skyscape-cards).
 
-A HTML-feldolgozó verzióját a [`manifest.json`](./custom_components/idokep_hu/manifest.json) és a [`pyproject.toml`](./pyproject.toml) fájlban együtt frissítsd. Függőség módosítása után futtasd a `uv lock` parancsot, és az így frissített `uv.lock` fájlt is tedd a commitba. Ellenőrizd az új verzió PyPI-kiadásának eredetét és azt, hogy a legkorábbi támogatott, valamint az aktuális stabil Home Assistant is telepíti.
+Az integrációnak nincs futásidejű függősége. Fejlesztői függőség módosítása után futtasd a `uv lock` parancsot, és az így frissített `uv.lock` fájlt is tedd a commitba.
 
 ## Kiadás
 
-Minden pull request a `dev` ágba kerül, a sürgős javítás is. A `main` ág a stabil kiadásoké, oda csak a `dev` ág vonható össze. A kiadások automatikusan készülnek, ha a CI ellenőrzései sikeresek:
+Minden pull request a `dev` ágba kerül, a sürgős javítás is. A `main` ág a stabil kiadásoké, oda csak a `beta` ág vonható össze, a `beta` ágba pedig csak a `dev`. A `dev` ágra kerülő összevonásokból önmagukban nem lesz kiadás. A kiadások automatikusan készülnek, ha a CI ellenőrzései sikeresek:
 
-- **Béta:** minden összevonás után, amely a `dev` ágra kerül. Előzetes kiadás lesz belőle, amelyet a HACS csak akkor ajánl fel, ha az integráció HACS-eszközén a (alapból letiltott) „Pre-release” diagnosztikai kapcsoló be van kapcsolva. Teszteléshez a béta kiadást telepítsd, ne magát az ágat.
-- **Stabil:** amikor a karbantartó a `dev` ágat összevonja a `main` ággal. Ez merge commit, nem squash, különben a két ág története elválna.
+- **Béta:** amikor a karbantartó a `dev` ágon összegyűlt változásokat összevonja a `beta` ággal. Előzetes kiadás lesz belőle, amelyet a HACS csak akkor ajánl fel, ha az integráció HACS-eszközén a (alapból letiltott) „Pre-release” diagnosztikai kapcsoló be van kapcsolva. Teszteléshez a béta kiadást telepítsd, ne magát az ágat.
+- **Stabil:** amikor a karbantartó a `beta` ágat összevonja a `main` ággal. Mindkettő merge commit, nem squash, különben az ágak története elválna.
 
 A „Kiadás” munkafolyamat kézzel is elindítható: `beta` csatornával bármely ágból, így egy fejlesztési ág összevonás előtt is kipróbálható, `stable` csatornával csak a `main` ágból, egy sikertelen kiadás megismétlésére.
 
@@ -77,7 +77,7 @@ Egy commitban több ilyen sor is lehet. A CI-t, a teszteket és a fejlesztői do
 
 ## Home Assistant minőségi skála
 
-A [`quality_scale.yaml`](./custom_components/idokep_hu/quality_scale.yaml) a HACS-integráció önértékelése, nem hivatalos Gold minősítés. A Core-ba kerüléshez az Időkép-kliensnek külön PyPI-csomagként is elérhetőnek kell lennie, a dokumentációnak a home-assistant.io oldalon, az ikonnak pedig a Brands tároló Core-integrációi között kell megjelennie. A minősítést a Home Assistant csapata hagyja jóvá.
+A [`quality_scale.yaml`](./custom_components/idokep_hu/quality_scale.yaml) a HACS-integráció önértékelése, nem hivatalos Gold minősítés. Az Időkép-kliens már külön PyPI-csomag, az [aioidokep](https://github.com/FabianGabor/aioidokep). A Core-ba kerüléshez még a dokumentációnak a home-assistant.io oldalon, az ikonnak pedig a Brands tároló Core-integrációi között kell megjelennie. A minősítést a Home Assistant csapata hagyja jóvá.
 
 ## Licenc
 

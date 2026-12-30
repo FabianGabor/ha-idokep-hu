@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from homeassistant.config_entries import ConfigEntry
 
 if TYPE_CHECKING:
-    from .api import IdokepApiClient
     from .coordinator import IdokepDataUpdateCoordinator
     from .stations import IdokepStationCoordinator
 
@@ -17,7 +16,6 @@ if TYPE_CHECKING:
 class IdokepData:
     """Runtime data for an Időkép config entry."""
 
-    client: IdokepApiClient
     coordinator: IdokepDataUpdateCoordinator
     stations: dict[str, IdokepStationCoordinator]
 
