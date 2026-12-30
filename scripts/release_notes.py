@@ -5,6 +5,8 @@ Only user-facing changes are listed: every commit message line of the form
 ``Changelog: <Hungarian sentence>`` between the previous stable tag and
 ``HEAD`` becomes one bullet. Commits without such a line (CI, tooling,
 developer docs) are left out, so commit subjects can stay in English.
+``Release-Intro: <Hungarian sentence>`` lines of the released commit itself, so
+of the merge commit, are printed above the list.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import subprocess
 import sys
 
 CHANGELOG_RE = re.compile(r"^\s*Changelog:\s*(\S.*?)\s*$", re.MULTILINE)
+INTRO_RE = re.compile(r"^[ \t]*Release-Intro:[ \t]*(\S.*?)\s*$", re.MULTILINE)
 HACS_LINK = (
     "https://my.home-assistant.io/redirect/hacs_repository/"
     "?owner=FabianGabor&repository=ha-idokep-hu&category=integration"
@@ -38,16 +41,19 @@ def changelog_entries(messages: list[str]) -> list[str]:
     return entries
 
 
-def render(
+def render(  # noqa: PLR0913 - the parts of the notes
     version: str,
     previous: str,
     entries: list[str],
     *,
     prerelease: bool,
     repository: str,
+    intro: list[str] | None = None,
 ) -> str:
     """Return the Markdown body of the release."""
     lines = [f"## Újdonságok a v{version} verzióban", ""]
+    for sentence in intro or []:
+        lines += [sentence, ""]
     if prerelease:
         lines += [BETA_NOTICE, ""]
     if previous:
@@ -99,6 +105,16 @@ def commit_messages(previous: str) -> list[str]:
     return [message for message in output.split("\x00") if message.strip()]
 
 
+def head_message() -> str:
+    """Return the message of the released commit."""
+    return subprocess.run(
+        ["git", "log", "-1", "--format=%B"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
 def main() -> int:
     """Print the release notes to stdout."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -116,6 +132,7 @@ def main() -> int:
             entries,
             prerelease=args.prerelease,
             repository=args.repository,
+            intro=INTRO_RE.findall(head_message()),
         )
     )
     return 0
