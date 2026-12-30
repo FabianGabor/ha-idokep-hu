@@ -12,9 +12,7 @@ on:
   push:
     branches: [dev, beta]
   pull_request:
-    paths:
-      - .github/workflows/live-check.yml
-      - scripts/live_check.py
+    branches: [main, beta, dev]
 
 permissions:
   contents: read
@@ -52,3 +50,9 @@ jobs:
 
       - name: Élő adatok ellenőrzése
         run: uv run --locked python scripts/live_check.py
+
+      - name: Az integráció kipróbálása élő adatokkal
+        # A second try, because a short outage is not worth an email.
+        run: >-
+          uv run --locked python -m pytest live ||
+          (sleep 60 && uv run --locked python -m pytest live)

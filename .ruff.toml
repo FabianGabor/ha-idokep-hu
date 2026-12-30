@@ -22,6 +22,7 @@ ignore = [
 [lint.per-file-ignores]
 # Tests: asserts, private access, magic values, HTML strings, fixtures used for side effects.
 "tests/*" = ["S101", "SLF001", "PLR2004", "E501", "ARG001", "PLR0913", "PLR0917", "TC001", "TC002", "TC003"]
+"live/*" = ["S101", "SLF001", "ARG001", "TC002", "TC003"]
 "check.py" = ["T201", "S603", "BLE001", "PLR0912", "PLR0915"]  # Allow prints, subprocess, broad exceptions, and complexity in test runner
 "fast_test.py" = ["T201", "S603", "BLE001", "PLR0912", "PLR0915"]  # Allow prints, subprocess, broad exceptions, and complexity in test runner
 "run_tests.py" = ["T201", "S603", "BLE001", "PLR0912", "PLR0915"]  # Allow prints, subprocess, broad exceptions, and complexity in test runner
