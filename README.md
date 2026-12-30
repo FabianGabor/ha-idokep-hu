@@ -160,7 +160,7 @@ A korábban létrehozott entitások megtartják az azonosítójukat, ezért a k�
 
 | Entitás | Leírás |
 |---|---|
-| `weather.idokep_<település>` | Aktuális állapot és hőmérséklet, óránkénti és napi előrejelzés (`weather.get_forecasts` akcióval kérhető le). Napsütéses állapot napnyugta után `clear-night`-ként jelenik meg. |
+| `weather.idokep_<település>` | Aktuális állapot és hőmérséklet, óránkénti és napi előrejelzés (`weather.get_forecasts` akcióval kérhető le). Napnyugta után a derült idő `clear-night`-ként jelenik meg, a jelenlegi állapotnál és az óránkénti előrejelzésben is, a részben felhős idő ikonján pedig a nap helyén hold van. |
 
 Az óránkénti előrejelzés a szelet is tartalmazza: `wind_bearing` az irány fokban (ahonnan a szél fúj), `wind_speed` a szélsebesség km/h-ban.
 
@@ -342,6 +342,7 @@ actions:
 - Az állomások magánszemélyek műszerei, a méréseiket az integráció csak a nyilvánvalóan hibás értékek kiszűrésével adja tovább.
 - Csak magyarországi települések támogatottak. Ismeretlen helyszínnél az integráció javítási figyelmeztetést jelenít meg.
 - A helyszín hőmérsékletei egész fokban érhetők el (az állomások mérései tizedesekkel).
+- A weboldal egyes óráknál azt is kiírja, hogy „eső viharos széllel”; az API ugyanezekre az órákra csak annyit ad, hogy „eső”.
 - Az óránkénti előrejelzésben nincs széllökés. A szélsebesség mértékegységét az Időkép nem közli; az értékek nagyságrendje és a weboldal szöveges leírásai alapján km/h.
 - A figyelmeztetések szövege magyar nyelvű, ahogy az Időképen megjelenik.
 - Ha az Időkép olyan időjárási állapotot jelez, amelyet az integráció még nem ismer, az állapot üres lesz, és a naplóban egyszer figyelmeztetés jelenik meg. Kérlek, jelezd ezt egy issue-ban.
