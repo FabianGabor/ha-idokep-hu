@@ -93,7 +93,7 @@ def test_missing_and_stale_data() -> None:
 async def test_a_short_outage_is_not_a_problem() -> None:
     """A later attempt that succeeds counts."""
     client = _Client()
-    client.failures = live_check.ATTEMPTS - 1
+    client.failures = (live_check.ATTEMPTS - 1) * len(live_check.PLACES)
     assert await live_check.check_all(client, pause=0) == []
 
 
