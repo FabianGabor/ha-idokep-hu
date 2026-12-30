@@ -75,7 +75,7 @@ Annyi települést veszel fel, amennyit szeretnél, a budapesti kerületeket is 
 
 ## Kezdd el most
 
-1. Add hozzá a HACS-hoz az alábbi gombbal, és töltsd le.
+1. Keresd meg a HACS-ban (vagy nyisd meg az alábbi gombbal), és töltsd le.
 2. Indítsd újra a Home Assistantot.
 3. Vedd fel az Időkép integrációt, és írd be a településed nevét.
 
@@ -101,12 +101,10 @@ Nem kell hozzá felhasználói fiók, API-kulcs vagy YAML. Ha az Időkép tartó
 
 [![Időkép hozzáadása a HACS-hoz](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FabianGabor&repository=ha-idokep-hu&category=integration)
 
-1. **Hozzáadás a HACS-hoz:** kattints a fenti gombra, vagy:
-   - Nyisd meg a Home Assistantot böngészőben, és navigálj a **HACS** menüponthoz.
-   - Kattints a jobb felső sarokban a **⋮** gombra, és válaszd az **Egyedi repók** menüpontot.
-   - Add hozzá ennek a tárolónak az URL-jét: `https://github.com/FabianGabor/ha-idokep-hu`
-   - Típusnak válaszd az `Integráció` (Integration) lehetőséget.
-2. **Telepítés:** a HACS-ban keresd meg az „Időkép” integrációt, kattints a **Letöltés** gombra, majd indítsd újra a Home Assistantot.
+Az integráció benne van a HACS alaplistájában, ezért nem kell egyedi repóként hozzáadni.
+
+1. **Megnyitás:** kattints a fenti gombra, vagy keresd meg a HACS-ban (Home Assistant 2026.11-től: Marketplace) az „Időkép” integrációt. Ha több ilyen nevűt látsz, a `FabianGabor/ha-idokep-hu` repót válaszd.
+2. **Telepítés:** kattints a **Letöltés** gombra, majd indítsd újra a Home Assistantot.
 
 ### Kézi telepítés
 
