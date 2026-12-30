@@ -24,6 +24,7 @@ from .const import (
     CONF_LOCATION,
     DOMAIN,
     FORECAST_REFRESH_INTERVAL,
+    FORECAST_RENEWAL_DELAY,
     LOGGER,
     UPDATE_INTERVAL,
 )
@@ -50,6 +51,12 @@ _INTERVAL_TOLERANCE = dt.timedelta(minutes=1)
 def location_issue_id(entry_id: str) -> str:
     """Return the repair issue id for a location Időkép does not know."""
     return f"location_not_found_{entry_id}"
+
+
+def last_forecast_renewal(now: dt.datetime) -> dt.datetime:
+    """Return when the API last got a new forecast, once an hour."""
+    hour = (now - FORECAST_RENEWAL_DELAY).replace(minute=0, second=0, microsecond=0)
+    return hour + FORECAST_RENEWAL_DELAY
 
 
 def today_store(hass: HomeAssistant, entry_id: str) -> Store[SavedToday]:
@@ -131,6 +138,7 @@ class IdokepDataUpdateCoordinator(DataUpdateCoordinator[WeatherData]):
             self.forecast_failed
             or self._location_error is not None
             or self.forecast.fetched_at is None
+            or self.forecast.fetched_at < last_forecast_renewal(now)
             or now - self.forecast.fetched_at
             >= FORECAST_REFRESH_INTERVAL - _INTERVAL_TOLERANCE
         )
