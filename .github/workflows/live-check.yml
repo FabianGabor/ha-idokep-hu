@@ -2,11 +2,15 @@ name: Élő ellenőrzés
 
 # Tells whether the live services of Időkép still deliver data; the tests never
 # use the network. GitHub emails the maintainer when a scheduled run fails.
-# The schedule only runs from the default branch.
+# GitHub runs the schedule only from the default branch, main, so the
+# scheduled run checks the code of dev too. Until the workflow is on main, the
+# pushes to dev and beta are the only automatic runs there.
 on:
   workflow_dispatch:
   schedule:
-    - cron: "23 5 * * *"
+    - cron: "23 */4 * * *"
+  push:
+    branches: [dev, beta]
   pull_request:
     paths:
       - .github/workflows/live-check.yml
@@ -18,11 +22,18 @@ permissions:
 jobs:
   live:
     name: Live data
+    strategy:
+      fail-fast: false
+      matrix:
+        # An empty ref is the commit of the event.
+        ref: ${{ github.event_name == 'schedule' && fromJSON('["main", "dev"]') || fromJSON('[""]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Tároló letöltése
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
 
       - name: Python beállítása
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
