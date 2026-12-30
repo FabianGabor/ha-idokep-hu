@@ -128,9 +128,11 @@ class ForecastCache:
         self, data: WeatherData, forecast: Forecast, now: dt.datetime
     ) -> None:
         today = now.astimezone(BUDAPEST_TZ).date().isoformat()
+        data["sun_times"] = forecast["sun_times"]
         if times := self._todays_sun_times(forecast, today):
             data["sunrise"] = times["sunrise"]
             data["sunset"] = times["sunset"]
+            data["sun_times"] = {**forecast["sun_times"], today: times}
         days = forecast["daily_forecast"]
         data["daily_forecast"] = [day for day in days if day["datetime"] >= today]
         data["daily_warnings"], data["daily_warnings_from"] = self._keep_warnings(

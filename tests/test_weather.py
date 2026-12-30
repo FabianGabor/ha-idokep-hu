@@ -17,6 +17,10 @@ from homeassistant.components.weather import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.weather import to_forecast
@@ -127,6 +131,133 @@ async def test_sunny_at_night_is_clear_night(
     await hass.async_block_till_done()
 
     assert hass.states.get(_weather_entity_id(hass)).state == "clear-night"
+
+
+# Sunset in the fixture is 14:53, sunrise the next day 06:27:51 (UTC).
+SUNSET = dt.datetime(2026, 12, 18, 14, 53, tzinfo=dt.UTC)
+SUNRISE = dt.datetime(2026, 12, 19, 6, 27, 51, tzinfo=dt.UTC)
+NIGHT_ICON = "mdi:weather-night-partly-cloudy"
+
+
+async def _hourly(hass: HomeAssistant) -> list[dict]:
+    entity_id = _weather_entity_id(hass)
+    result = await hass.services.async_call(
+        WEATHER_DOMAIN,
+        SERVICE_GET_FORECASTS,
+        {"entity_id": entity_id, "type": "hourly"},
+        blocking=True,
+        return_response=True,
+    )
+    return result[entity_id]["forecast"]
+
+
+async def _set_data(hass: HomeAssistant, entry: MockConfigEntry, **changes) -> None:  # noqa: ANN003
+    coordinator = entry.runtime_data.coordinator
+    data = {**coordinator.data, **changes}
+    coordinator.async_set_updated_data(
+        {key: value for key, value in data.items() if value is not None}
+    )
+    await hass.async_block_till_done()
+
+
+async def test_the_state_follows_the_sun_without_new_data(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """At sunset and sunrise the state changes even if the weather is the same."""
+    freezer.move_to(SUNSET - dt.timedelta(minutes=1))
+    entry = await setup_integration()
+    coordinator = entry.runtime_data.coordinator
+    coordinator.update_interval = None
+    await _set_data(hass, entry, condition="sunny")
+    entity_id = _weather_entity_id(hass)
+    assert hass.states.get(entity_id).state == "sunny"
+
+    for time, state in ((SUNSET, "clear-night"), (SUNRISE, "sunny")):
+        # The sun of the home rises and sets at another time, which changes nothing.
+        freezer.move_to(time - dt.timedelta(seconds=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state != state
+        freezer.move_to(time + dt.timedelta(seconds=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == state
+
+
+async def test_clouds_have_a_moon_at_night(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The state has no night version of a partly cloudy sky, so the icon tells it."""
+    entry = await setup_integration()
+    entity_id = _weather_entity_id(hass)
+    await _set_data(hass, entry, condition="partlycloudy")
+    state = hass.states.get(entity_id)
+    assert (state.state, state.attributes["icon"]) == ("partlycloudy", NIGHT_ICON)
+
+    await _set_data(hass, entry, condition="cloudy")
+    assert "icon" not in hass.states.get(entity_id).attributes
+
+    freezer.move_to("2026-12-19T11:00:00+00:00")
+    await _set_data(hass, entry, condition="partlycloudy")
+    assert "icon" not in hass.states.get(entity_id).attributes
+
+
+async def test_hourly_forecast_at_night(
+    hass: HomeAssistant, setup_integration: Callable
+) -> None:
+    """A clear hour is clear-night after sunset, and every hour tells if it is day."""
+    entry = await setup_integration()
+    conditions = ["sunny", "partlycloudy", "cloudy", None]
+    hours = [
+        {**hour, "condition": conditions[index % 4]}
+        for index, hour in enumerate(
+            entry.runtime_data.coordinator.data["hourly_forecast"]
+        )
+    ]
+    await _set_data(hass, entry, hourly_forecast=hours)
+    result = {hour["datetime"][8:13]: hour for hour in await _hourly(hass)}
+
+    assert result["18T17"]["condition"] == "clear-night"
+    assert result["18T18"]["condition"] == "partlycloudy"
+    assert result["18T19"]["condition"] == "cloudy"
+    assert result["18T20"].get("condition") is None
+    assert result["19T13"]["condition"] == "sunny"
+    # Sunrise is at 7:27 and sunset at 15:53.
+    days = [time for time, hour in result.items() if hour["is_daytime"]]
+    assert days == [f"19T{hour:02}" for hour in range(8, 16)]
+
+
+@pytest.mark.parametrize(
+    "sun_times",
+    [None, {"2026-12-19": {"sunrise": None, "sunset": None}}],
+)
+async def test_night_by_the_sun_of_the_home(
+    hass: HomeAssistant, setup_integration: Callable, sun_times: dict | None
+) -> None:
+    """Without the times of the location the sun of the home decides."""
+    hass.config.latitude, hass.config.longitude = 47.5, 19.04
+    entry = await setup_integration()
+    hours = [
+        {**hour, "condition": "sunny"}
+        for hour in entry.runtime_data.coordinator.data["hourly_forecast"]
+    ]
+    await _set_data(hass, entry, hourly_forecast=hours, sun_times=sun_times)
+    result = {hour["datetime"][8:13]: hour for hour in await _hourly(hass)}
+    assert result["19T03"]["condition"] == "clear-night"
+    assert result["19T12"]["condition"] == "sunny"
+
+
+async def test_no_hourly_forecast(
+    hass: HomeAssistant, setup_integration: Callable
+) -> None:
+    """A missing hourly forecast stays missing."""
+    entry = await setup_integration()
+    await _set_data(hass, entry, hourly_forecast=None)
+    assert not await _hourly(hass)
 
 
 def test_to_forecast_drops_missing_values() -> None:
