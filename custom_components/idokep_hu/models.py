@@ -9,7 +9,14 @@ from aioidokep import Observation
 if TYPE_CHECKING:
     import datetime as dt
 
-    from aioidokep import Alerts, DailyForecast, DailyWarning, HourlyForecast, SunTimes
+    from aioidokep import (
+        Alerts,
+        DailyForecast,
+        DailyWarning,
+        DayForecast,
+        HourlyForecast,
+        SunTimes,
+    )
 
 
 class WeatherData(TypedDict):
@@ -19,6 +26,7 @@ class WeatherData(TypedDict):
     condition: str | None
     condition_hu: str | None
     short_forecast: NotRequired[str | None]
+    day_forecast: NotRequired[DayForecast | None]
     sunrise: NotRequired[dt.datetime | None]
     sunset: NotRequired[dt.datetime | None]
     sun_times: NotRequired[dict[str, SunTimes]]

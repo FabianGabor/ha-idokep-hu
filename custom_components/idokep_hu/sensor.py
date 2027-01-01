@@ -125,6 +125,23 @@ def _get(key: str) -> Callable[[WeatherData], Any]:
     return lambda data: data.get(key)
 
 
+# The longest state that Home Assistant accepts.
+_MAX_STATE_LENGTH = 255
+
+
+def _day_title(data: WeatherData) -> str | None:
+    day = data.get("day_forecast")
+    title = None if day is None else day["title"]
+    # Never shortened: the words of Időkép are shown as they are or not at all.
+    return None if title is None or len(title) > _MAX_STATE_LENGTH else title
+
+
+def _day_text_attrs(data: WeatherData) -> dict[str, Any]:
+    day = data.get("day_forecast")
+    keys = ("title", "text", "author", "updated", "dress_title", "dress_image")
+    return {key: None if day is None else day.get(key) for key in keys}
+
+
 def _alert_level(alert_type: str) -> Callable[[WeatherData], str | None]:
     def value(data: WeatherData) -> str | None:
         levels = data["alerts"]["alert_levels"].get(alert_type)
@@ -182,6 +199,13 @@ SENSOR_DESCRIPTIONS: tuple[IdokepSensorEntityDescription, ...] = (
         key="short_forecast",
         translation_key="short_forecast",
         value_fn=_get("short_forecast"),
+    ),
+    IdokepSensorEntityDescription(
+        key="day_forecast",
+        translation_key="day_forecast",
+        value_fn=_day_title,
+        attrs_fn=_day_text_attrs,
+        required_key="day_forecast",
     ),
     *(
         IdokepSensorEntityDescription(
@@ -385,7 +409,18 @@ class IdokepSensor(IdokepDescribedEntity[IdokepSensorEntityDescription], SensorE
     """Időkép sensor."""
 
     entity_description: IdokepSensorEntityDescription
-    _unrecorded_attributes = frozenset({"phenomena"})
+    # Long texts would fill the database.
+    _unrecorded_attributes = frozenset(
+        {
+            "phenomena",
+            "title",
+            "text",
+            "author",
+            "updated",
+            "dress_title",
+            "dress_image",
+        }
+    )
 
     @property
     def available(self) -> bool:

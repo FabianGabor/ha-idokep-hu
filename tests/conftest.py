@@ -10,7 +10,8 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aioidokep import CurrentWeather, Forecast, IdokepClient, Observation
+from aioidokep import CurrentWeather, Forecast, IdokepClient, Observation, RainMinute
+from aioidokep.nowcast import parse_nowcast
 from aioidokep.weather import parse_current, parse_forecast
 from aioidokep.website import parse_observations
 from homeassistant.core import HomeAssistant
@@ -30,11 +31,13 @@ class Page(StrEnum):
 
     CURRENT = "current"
     FORECAST = "forecast"
+    NOWCAST = "nowcast"
 
 
 PAGE_FIXTURES: dict[Page, str] = {
     Page.CURRENT: "current_budapest.json",
     Page.FORECAST: "forecast_budapest.json",
+    Page.NOWCAST: "nowcast_budapest.json",
 }
 
 
@@ -113,7 +116,13 @@ def mock_get_page(
     async def _get_forecast(_: IdokepClient, _location: str) -> Forecast:
         return parse_forecast(await mock(Page.FORECAST))
 
+    async def _get_nowcast(
+        _: IdokepClient, _latitude: float, _longitude: float
+    ) -> list[RainMinute]:
+        return parse_nowcast(await mock(Page.NOWCAST))
+
     with (
+        patch.object(IdokepClient, "get_nowcast", _get_nowcast),
         patch.object(IdokepClient, "get_current", _get_current),
         patch.object(IdokepClient, "get_forecast", _get_forecast),
     ):

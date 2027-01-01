@@ -17,6 +17,7 @@ from .coordinator import (
 )
 from .data import IdokepData
 from .entity import weather_unique_id
+from .nowcast import IdokepNowcastCoordinator
 from .observations import async_get_observation_coordinator
 from .stations import async_reload_on_station_change, create_station_coordinators
 from .takeover import async_take_over, async_undo_takeover
@@ -43,7 +44,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> bo
     await coordinator.async_restore()
     await coordinator.async_config_entry_first_refresh()
     stations = create_station_coordinators(hass, entry, client)
-    entry.runtime_data = IdokepData(coordinator=coordinator, stations=stations)
+    nowcast = IdokepNowcastCoordinator(hass, entry, coordinator)
+    entry.runtime_data = IdokepData(
+        coordinator=coordinator, stations=stations, nowcast=nowcast
+    )
     entry.async_on_unload(async_reload_on_station_change(hass, entry))
 
     _async_migrate_weather_unique_id(hass, entry)
@@ -54,6 +58,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> bo
         async_get_observation_coordinator(hass).async_request_refresh(),
         "idokep observations",
     )
+    # Optional as well.
+    entry.async_create_background_task(hass, nowcast.async_refresh(), "idokep nowcast")
     # Stations are optional too; their entities appear with the first measurements.
     for station in stations.values():
         entry.async_create_background_task(
