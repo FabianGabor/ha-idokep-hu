@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 
 if TYPE_CHECKING:
     from .coordinator import IdokepDataUpdateCoordinator
+    from .nowcast import IdokepNowcastCoordinator
     from .stations import IdokepStationCoordinator
 
 
@@ -18,6 +19,7 @@ class IdokepData:
 
     coordinator: IdokepDataUpdateCoordinator
     stations: dict[str, IdokepStationCoordinator]
+    nowcast: IdokepNowcastCoordinator
 
 
 type IdokepConfigEntry = ConfigEntry[IdokepData]

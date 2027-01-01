@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -13,14 +14,16 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .entity import IdokepDescribedEntity
+from .entity import IdokepBaseEntity, IdokepDescribedEntity, location_device_info
+from .nowcast import IdokepNowcastCoordinator
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from aioidokep import Alert
+    from aioidokep import Alert, RainMinute
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -31,6 +34,43 @@ PARALLEL_UPDATES = 0
 
 STORM_CONDITIONS = frozenset({"lightning", "lightning-rainy"})
 _ONE_HOUR = dt.timedelta(hours=1)
+_ONE_MINUTE = dt.timedelta(minutes=1)
+# "No rain" is only claimed if the minutes reach this far ahead from now on, with no
+# step between two of them longer than this.
+_DRY_WINDOW = dt.timedelta(minutes=50)
+_MAX_STEP = dt.timedelta(seconds=90)
+
+
+def upcoming_rain(
+    minutes: list[RainMinute], now: dt.datetime | None = None
+) -> list[RainMinute]:
+    """Return the minutes of a rain forecast from the current one for an hour."""
+    now = now or dt_util.utcnow()
+    return [
+        minute
+        for minute in minutes
+        if now - _ONE_MINUTE < minute["datetime"] <= now + _ONE_HOUR
+    ]
+
+
+def rain_expected(
+    minutes: list[RainMinute], now: dt.datetime | None = None
+) -> bool | None:
+    """
+    Return whether rain is forecast within the next hour.
+
+    None if that is unknown, because minutes of the hour are missing.
+    """
+    now = now or dt_util.utcnow()
+    upcoming = upcoming_rain(minutes, now)
+    if any(minute["intensity"] > 0 for minute in upcoming):
+        return True
+    # From the current minute on, so that a gap at the start counts as well.
+    times = [now, *(minute["datetime"] for minute in upcoming)]
+    covered = times[-1] >= now + _DRY_WINDOW and all(
+        later - earlier <= _MAX_STEP for earlier, later in itertools.pairwise(times)
+    )
+    return False if covered else None
 
 
 def storm_expected(data: WeatherData, now: dt.datetime | None = None) -> bool | None:
@@ -161,6 +201,7 @@ async def async_setup_entry(
         IdokepBinarySensor(coordinator, description)
         for description in ALERT_DESCRIPTIONS
     )
+    entities.append(IdokepRainBinarySensor(entry.runtime_data.nowcast, entry))
     async_add_entities(entities)
 
 
@@ -191,6 +232,65 @@ class IdokepBinarySensor(
         if (attrs_fn := self.entity_description.attrs_fn) is None:
             return None
         return attrs_fn(self.coordinator.data)
+
+
+class IdokepRainBinarySensor(
+    IdokepBaseEntity,
+    CoordinatorEntity[IdokepNowcastCoordinator],
+    BinarySensorEntity,
+):
+    """
+    Whether it will rain at the location within an hour.
+
+    The amounts are Időkép's own unitless scale, passed on unchanged.
+    """
+
+    _attr_translation_key = "rain_within_hour"
+    _unrecorded_attributes = frozenset({"forecast"})
+
+    def __init__(
+        self, coordinator: IdokepNowcastCoordinator, entry: IdokepConfigEntry
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self._entry = entry
+        self._attr_device_info = location_device_info(entry)
+        self._attr_unique_id = f"{entry.entry_id}_rain_within_hour"
+
+    async def async_added_to_hass(self) -> None:
+        """Download the first forecast; a disabled sensor never asks for one."""
+        await super().async_added_to_hass()
+        self._entry.async_create_background_task(
+            self.hass, self.coordinator.async_refresh(), "idokep nowcast"
+        )
+
+    @property
+    def available(self) -> bool:
+        """Don't report a state without a downloaded forecast."""
+        return super().available and self.coordinator.data is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return True if rain is coming, None if that is unknown."""
+        return rain_expected(self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return when the rain starts and the intensity of every minute."""
+        if self.coordinator.data is None:
+            return None
+        minutes = upcoming_rain(self.coordinator.data)
+        start = next((m["datetime"] for m in minutes if m["intensity"] > 0), None)
+        return {
+            "starts_at": None if start is None else start.isoformat(),
+            "forecast": [
+                {
+                    "datetime": m["datetime"].isoformat(),
+                    "intensity": m["intensity"],
+                }
+                for m in minutes
+            ],
+        }
 
 
 class IdokepConnectivityBinarySensor(

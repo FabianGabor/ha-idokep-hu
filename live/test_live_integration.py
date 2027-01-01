@@ -71,6 +71,12 @@ async def test_place(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
 
+    # The written forecast of the day and the rain of the next hour.
+    assert entry.runtime_data.coordinator.data["day_forecast"] is not None
+    nowcast = entry.runtime_data.nowcast
+    await nowcast.async_refresh()
+    assert nowcast.last_update_success
+    assert nowcast.data
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     weather = next(item.entity_id for item in entities if item.domain == "weather")
     state = hass.states.get(weather)

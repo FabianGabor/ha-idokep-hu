@@ -25,11 +25,11 @@ async def test_setup_and_unload(
     setup_integration: Callable,
     mock_get_page: AsyncMock,
 ) -> None:
-    """The entry loads with two requests and unloads cleanly."""
+    """The entry loads with three requests and unloads cleanly."""
     entry: MockConfigEntry = await setup_integration()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert mock_get_page.await_count == 2
+    assert mock_get_page.await_count == 3
     assert entry.runtime_data.coordinator.data["temperature"] == 7
     assert hass.states.get("switch.integration_switch") is None
 

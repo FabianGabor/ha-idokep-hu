@@ -70,6 +70,16 @@ class ForecastCache:
         self.fetched_at = now
         return missing
 
+    @property
+    def coordinates(self) -> tuple[float, float] | None:
+        """Return latitude and longitude of the location; they don't get old."""
+        if (forecast := self._forecast) is None:
+            return None
+        latitude, longitude = forecast["latitude"], forecast["longitude"]
+        if latitude is None or longitude is None:
+            return None
+        return latitude, longitude
+
     def export_today(self, location: str, now: dt.datetime) -> SavedToday | None:
         """Return what Időkép drops in the evening, to keep it across a restart."""
         today = now.astimezone(BUDAPEST_TZ).date().isoformat()
@@ -114,6 +124,7 @@ class ForecastCache:
             return
         if _is_fresh(self.fetched_at, HOURLY_MAX_AGE, now):
             data["short_forecast"] = forecast["short_forecast"]
+            data["day_forecast"] = forecast["day_forecast"]
         if _is_fresh(self.hourly_fetched_at, HOURLY_MAX_AGE, now):
             cutoff = now - dt.timedelta(hours=1)
             data["hourly_forecast"] = [

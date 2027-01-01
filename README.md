@@ -173,9 +173,14 @@ További attribútumok: `precipitation_probability` (az aktuális órára, %), `
 | Időjárás leírása | Az állapot az Időkép saját szavaival, pl. „Erősen felhős”. **Alapértelmezetten kikapcsolva.** |
 | Napkelte / Napnyugta | Napkelte és napnyugta időpontja |
 | Rövid előrejelzés | Rövid szöveges előrejelzés |
+| Napi előrejelzés | Az állapot az Időkép napi előrejelzésének címe. Attribútumok: `title`, `text` (a teljes szöveg), `author`, `updated` (a frissítés ideje az Időkép megfogalmazásában), `dress_title` („Mit vegyek fel?”) és `dress_image` (a hozzá tartozó kép címe) |
 | Mai / Holnapi időjárási jelenség | A napi előrejelzésben mára, illetve holnapra jelzett időjárási jelenség az Időkép saját szövegével, pl. „Köd” vagy „Szeles nap”. Ha nincs ilyen, „Nincs” (`none`). A `phenomena` attribútumban a jelenségek dátuma (`date`), típusa (`type`) és szövege (`description`) szerepel |
 | Következő időjárási jelenség | A legközelebbi (akár mai) jelzett jelenség. A napja a `date` attribútumban van, a `phenomena` attribútum a következő három hét összes jelenségét felsorolja |
 | Zivatar-, Szél-, Eső-, Ónoseső-, Hófúvás-, Havazás-, Köd-, Fagy- és Hőségriasztás | Típusonként egy szenzor, állapota az adott riasztás szintje: „Nincs” (`none`), „Sárga” (`yellow`), „Narancs” (`orange`) vagy „Piros” (`red`). A `now` attribútum a pillanatnyi, a `today` a mai szint, az állapot a kettő közül a magasabb. Részletek: [WEATHER_ALERTS.md](WEATHER_ALERTS.md) |
+
+### Eső 1 órán belül
+
+A `binary_sensor.idokep_<település>_eso_1_oran_belul` be van kapcsolva, ha az Időkép szerint a következő órában esik a településen. A `starts_at` attribútum az eső kezdete, a `forecast` a hátralévő percek listája (`datetime`, `intensity`). Az `intensity` az Időkép saját, mértékegység nélküli skálája, 0 = nem esik; nem mm. Az adat 5 percenként frissül, és csak bekapcsolt entitásnál töltődik le. Magyarországon kívüli településnél az érzékelő nem elérhető, mert oda az Időkép nem ad adatot.
 
 ### Radar (kamera)
 
