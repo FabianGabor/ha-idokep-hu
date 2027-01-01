@@ -1,6 +1,10 @@
 {
   "domain": "idokep_hu",
   "name": "Időkép",
+  "categories": [
+    "weather_alerts.forecasts",
+    "weather_alerts.public_warnings"
+  ],
   "codeowners": [
     "@FabianGabor"
   ],
