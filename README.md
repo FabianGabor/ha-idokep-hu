@@ -180,7 +180,7 @@ További attribútumok: `precipitation_probability` (az aktuális órára, %), `
 
 ### Eső 1 órán belül
 
-A `binary_sensor.idokep_<település>_eso_1_oran_belul` be van kapcsolva, ha az Időkép szerint a következő órában esik a településen. A `starts_at` attribútum az eső kezdete, a `forecast` a hátralévő percek listája (`datetime`, `intensity`). Az `intensity` az Időkép saját, mértékegység nélküli skálája, 0 = nem esik; nem mm. Az adat 5 percenként frissül, és csak bekapcsolt entitásnál töltődik le.
+A `binary_sensor.idokep_<település>_eso_1_oran_belul` be van kapcsolva, ha az Időkép szerint a következő órában esik a településen. A `starts_at` attribútum az eső kezdete, a `forecast` a hátralévő percek listája (`datetime`, `intensity`). Az `intensity` az Időkép saját, mértékegység nélküli skálája, 0 = nem esik; nem mm. Az adat 5 percenként frissül, és csak bekapcsolt entitásnál töltődik le. Magyarországon kívüli településnél az érzékelő nem elérhető, mert oda az Időkép nem ad adatot.
 
 ### Radar (kamera)
 

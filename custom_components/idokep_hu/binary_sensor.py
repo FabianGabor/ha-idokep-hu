@@ -34,6 +34,9 @@ PARALLEL_UPDATES = 0
 STORM_CONDITIONS = frozenset({"lightning", "lightning-rainy"})
 _ONE_HOUR = dt.timedelta(hours=1)
 _ONE_MINUTE = dt.timedelta(minutes=1)
+# "No rain" is only claimed if the minutes reach this far ahead without many gaps.
+_DRY_WINDOW = dt.timedelta(minutes=50)
+_DRY_MINUTES = 50
 
 
 def upcoming_rain(
@@ -42,6 +45,24 @@ def upcoming_rain(
     """Return the current and the later minutes of a rain forecast."""
     now = now or dt_util.utcnow()
     return [minute for minute in minutes if minute["datetime"] > now - _ONE_MINUTE]
+
+
+def rain_expected(
+    minutes: list[RainMinute], now: dt.datetime | None = None
+) -> bool | None:
+    """
+    Return whether rain is forecast within the next hour.
+
+    None if that is unknown, because too few of its minutes are left.
+    """
+    now = now or dt_util.utcnow()
+    upcoming = upcoming_rain(minutes, now)
+    if any(minute["intensity"] > 0 for minute in upcoming):
+        return True
+    covered = (
+        len(upcoming) >= _DRY_MINUTES and upcoming[-1]["datetime"] >= now + _DRY_WINDOW
+    )
+    return False if covered else None
 
 
 def storm_expected(data: WeatherData, now: dt.datetime | None = None) -> bool | None:
@@ -224,8 +245,16 @@ class IdokepRainBinarySensor(
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
+        self._entry = entry
         self._attr_device_info = location_device_info(entry)
         self._attr_unique_id = f"{entry.entry_id}_rain_within_hour"
+
+    async def async_added_to_hass(self) -> None:
+        """Download the first forecast; a disabled sensor never asks for one."""
+        await super().async_added_to_hass()
+        self._entry.async_create_background_task(
+            self.hass, self.coordinator.async_refresh(), "idokep nowcast"
+        )
 
     @property
     def available(self) -> bool:
@@ -234,9 +263,8 @@ class IdokepRainBinarySensor(
 
     @property
     def is_on(self) -> bool | None:
-        """Return True if rain is coming, None if no minute is left."""
-        minutes = upcoming_rain(self.coordinator.data)
-        return any(m["intensity"] > 0 for m in minutes) if minutes else None
+        """Return True if rain is coming, None if that is unknown."""
+        return rain_expected(self.coordinator.data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

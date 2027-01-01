@@ -7,7 +7,13 @@ from typing import TYPE_CHECKING
 from aioidokep import IdokepError, RainMinute
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, LOGGER, NOWCAST_UPDATE_INTERVAL
+from .const import (
+    DOMAIN,
+    LOGGER,
+    NOWCAST_LATITUDES,
+    NOWCAST_LONGITUDES,
+    NOWCAST_UPDATE_INTERVAL,
+)
 from .errors import update_failed
 
 if TYPE_CHECKING:
@@ -15,6 +21,11 @@ if TYPE_CHECKING:
 
     from .coordinator import IdokepDataUpdateCoordinator
     from .data import IdokepConfigEntry
+
+
+def _is_covered(latitude: float, longitude: float) -> bool:
+    (south, north), (west, east) = NOWCAST_LATITUDES, NOWCAST_LONGITUDES
+    return south <= latitude <= north and west <= longitude <= east
 
 
 class IdokepNowcastCoordinator(DataUpdateCoordinator[list[RainMinute]]):
@@ -46,6 +57,12 @@ class IdokepNowcastCoordinator(DataUpdateCoordinator[list[RainMinute]]):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="no_coordinates",
+                translation_placeholders={"location": location},
+            )
+        if not _is_covered(*coordinates):
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="outside_coverage",
                 translation_placeholders={"location": location},
             )
         try:

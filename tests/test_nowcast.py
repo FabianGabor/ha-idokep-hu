@@ -12,10 +12,13 @@ from aioidokep import IdokepConnectionError, IdokepRateLimitError
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.idokep_hu.binary_sensor import upcoming_rain
+from custom_components.idokep_hu.const import DOMAIN
 
-from .conftest import Page, change, load_fixture
+from .conftest import ENTRY_ID, Page, change, load_fixture
 from .helpers import entity_id
 
 NOW = dt.datetime(2026, 12, 18, 16, 30, tzinfo=dt.UTC)
@@ -57,11 +60,14 @@ async def test_rain_coming(hass: HomeAssistant, setup_integration: Callable) -> 
 @pytest.mark.parametrize(
     ("content", "expected"),
     [
-        (_minutes(0, 0, 0), STATE_OFF),
+        (_minutes(*[0] * 61), STATE_OFF),
+        # A few dry minutes say nothing about the rest of the hour.
+        (_minutes(0, 0, 0), STATE_UNKNOWN),
+        (_minutes(*[0] * 49), STATE_UNKNOWN),
         # Only past minutes say nothing about the coming hour.
         (_minutes(5, 5, first=-10), STATE_UNKNOWN),
         # Rain that is over does not count.
-        (_minutes(5, 0, 0, first=-1), STATE_OFF),
+        (_minutes(5, *[0] * 60, first=-1), STATE_OFF),
     ],
 )
 async def test_without_rain(
@@ -93,7 +99,7 @@ async def test_nowcast_failure(
     assert hass.states.get(entity_id(hass, "sensor", "temperature")).state != (
         STATE_UNAVAILABLE
     )
-    pages[Page.NOWCAST] = _minutes(0)
+    pages[Page.NOWCAST] = _minutes(*[0] * 61)
     await entry.runtime_data.nowcast.async_refresh()
     await hass.async_block_till_done()
     assert _rain(hass).state == STATE_OFF
@@ -111,6 +117,44 @@ async def test_without_coordinates(
     pages[Page.FORECAST] = change(pages[Page.FORECAST], latitude=latitude)
     await setup_integration()
     assert _rain(hass).state == STATE_UNAVAILABLE
+    assert (Page.NOWCAST,) not in [call.args for call in mock_get_page.await_args_list]
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude"), [(51.5, -0.1), (52.5, 13.4), (47.5, 25.0)]
+)
+async def test_outside_coverage(
+    hass: HomeAssistant,
+    setup_integration: Callable,
+    mock_get_page: AsyncMock,
+    pages: dict,
+    latitude: float,
+    longitude: float,
+) -> None:
+    """Zeros from abroad must not read as a dry hour."""
+    pages[Page.FORECAST] = change(
+        pages[Page.FORECAST], latitude=latitude, longitude=longitude
+    )
+    await setup_integration()
+    assert _rain(hass).state == STATE_UNAVAILABLE
+    assert (Page.NOWCAST,) not in [call.args for call in mock_get_page.await_args_list]
+
+
+async def test_disabled_sensor_asks_nothing(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    setup_integration: Callable,
+    mock_get_page: AsyncMock,
+) -> None:
+    """The rain is only downloaded for an enabled sensor."""
+    er.async_get(hass).async_get_or_create(
+        "binary_sensor",
+        DOMAIN,
+        f"{ENTRY_ID}_rain_within_hour",
+        config_entry=config_entry,
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    await setup_integration()
     assert (Page.NOWCAST,) not in [call.args for call in mock_get_page.await_args_list]
 
 

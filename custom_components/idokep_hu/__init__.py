@@ -58,8 +58,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: IdokepConfigEntry) -> bo
         async_get_observation_coordinator(hass).async_request_refresh(),
         "idokep observations",
     )
-    # Optional as well.
-    entry.async_create_background_task(hass, nowcast.async_refresh(), "idokep nowcast")
     # Stations are optional too; their entities appear with the first measurements.
     for station in stations.values():
         entry.async_create_background_task(

@@ -551,6 +551,9 @@
     "takeover_not_unloaded": {
       "message": "A korábbi integráció {location} bejegyzése még használatban van, ezért az átvétel később folytatódik. Ha tartósan ezt látod, indítsd újra a Home Assistantot."
     },
+    "outside_coverage": {
+      "message": "Az egyórás esőjelzés csak Magyarországon érhető el, {location} kívül esik rajta"
+    },
     "no_coordinates": {
       "message": "Nincsenek meg {location} koordinátái, ezért az egyórás esőjelzés nem kérhető le"
     }
