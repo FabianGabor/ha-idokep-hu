@@ -483,6 +483,9 @@
       },
       "measured_precipitation_24h": {
         "name": "24-hour precipitation"
+      },
+      "day_forecast": {
+        "name": "Forecast of the day"
       }
     },
     "binary_sensor": {
@@ -503,6 +506,9 @@
       },
       "alert_red": {
         "name": "Red weather alert"
+      },
+      "rain_within_hour": {
+        "name": "Rain within an hour"
       }
     },
     "camera": {
@@ -544,6 +550,12 @@
     },
     "takeover_not_unloaded": {
       "message": "The {location} entry of the earlier integration is still in use, so the takeover continues later. If this persists, restart Home Assistant."
+    },
+    "outside_coverage": {
+      "message": "The rain of the next hour is only available in Hungary, {location} is outside of it"
+    },
+    "no_coordinates": {
+      "message": "The coordinates of {location} are unknown, so the rain of the next hour can't be requested"
     }
   },
   "issues": {

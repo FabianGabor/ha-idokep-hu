@@ -19,6 +19,9 @@
       "short_forecast": {
         "default": "mdi:weather-cloudy-clock"
       },
+      "day_forecast": {
+        "default": "mdi:text-box-outline"
+      },
       "phenomenon_today": {
         "default": "mdi:weather-partly-cloudy"
       },
@@ -108,6 +111,9 @@
       }
     },
     "binary_sensor": {
+      "rain_within_hour": {
+        "default": "mdi:weather-rainy"
+      },
       "storm_expected_1h": {
         "default": "mdi:weather-lightning"
       },

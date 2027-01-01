@@ -48,7 +48,10 @@ async def coordinator(setup_integration: Callable) -> IdokepDataUpdateCoordinato
 
 
 def _fetched(mock: AsyncMock) -> list[Page]:
-    pages = [call.args[0] for call in mock.await_args_list]
+    # The rain of the next hour has a coordinator of its own.
+    pages = [
+        call.args[0] for call in mock.await_args_list if call.args[0] != Page.NOWCAST
+    ]
     mock.reset_mock()
     return pages
 

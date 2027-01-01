@@ -26,6 +26,12 @@ UPDATE_INTERVAL = timedelta(minutes=15)
 # The map data changes all the time and may be cached for 5 minutes.
 OBSERVATION_UPDATE_INTERVAL = timedelta(minutes=5)
 STATION_UPDATE_INTERVAL = timedelta(minutes=10)
+# The rain of the next hour changes minute by minute and may be cached for 5 minutes.
+NOWCAST_UPDATE_INTERVAL = timedelta(minutes=5)
+# The rain forecast answers with zeros where it has no data, so it is only asked
+# around Hungary: latitudes and longitudes of a box that holds the country.
+NOWCAST_LATITUDES = (45.7, 48.6)
+NOWCAST_LONGITUDES = (16.1, 22.9)
 FORECAST_REFRESH_INTERVAL = timedelta(minutes=30)
 # Időkép renews the hours on the hour, its API may serve the old ones 5 minutes longer.
 FORECAST_RENEWAL_DELAY = timedelta(minutes=6)
