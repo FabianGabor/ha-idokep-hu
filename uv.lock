@@ -168,16 +168,16 @@ wheels = [
 
 [[package]]
 name = "aioidokep"
-version = "0.2.0b1"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "tzdata" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/8f/81d53425783e382e5e1bf9798445de1e4388c536696c8973853d2ecd67eb/aioidokep-0.2.0b1.tar.gz", hash = "sha256:b39c823748568c880b477129c5330b29dd681bcf12b7cc613755d1f32d28ae1f", size = 28616, upload-time = "2026-12-29T18:23:07.723Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/e1/4329ba0f7d2b634f92c84e1f20128f372a16e468aaf8d3b77a4dfa547335/aioidokep-0.2.0.tar.gz", hash = "sha256:43adc3e0bc7cd6520bac64c26c708caea0f3c99fe1d8fd03bb468189c341d8c3", size = 28618, upload-time = "2027-01-01T11:02:00.041Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b3/f0/ab2616e190d623de8624906a9d67e791acb0160663f17d399ab26448ed82/aioidokep-0.2.0b1-py3-none-any.whl", hash = "sha256:22ef19576a73b38f7ddf3bb8941806a83b0a65045b4d5991d1657f8d1b965dd8", size = 20748, upload-time = "2026-12-29T18:23:06.706Z" },
+    { url = "https://files.pythonhosted.org/packages/be/aa/a6949be1ca46c82ad29de6f38e2e98ebfd4ab8701e30621f596248ab8dba/aioidokep-0.2.0-py3-none-any.whl", hash = "sha256:09732bc8f8f264d103f17a91f75c2b2ecc68ae52504319726c15726bbceadb5a", size = 20731, upload-time = "2027-01-01T11:01:59.135Z" },
 ]
 
 [[package]]
@@ -988,7 +988,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aioidokep", specifier = "==0.2.0b1" },
+    { name = "aioidokep", specifier = "==0.2.0" },
     { name = "colorlog", specifier = "==6.12.0" },
     { name = "ha-ffmpeg", specifier = "==3.2.2" },
     { name = "homeassistant", specifier = "==2026.10.4" },
