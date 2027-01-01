@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -34,17 +35,22 @@ PARALLEL_UPDATES = 0
 STORM_CONDITIONS = frozenset({"lightning", "lightning-rainy"})
 _ONE_HOUR = dt.timedelta(hours=1)
 _ONE_MINUTE = dt.timedelta(minutes=1)
-# "No rain" is only claimed if the minutes reach this far ahead without many gaps.
+# "No rain" is only claimed if the minutes reach this far ahead from now on, with no
+# step between two of them longer than this.
 _DRY_WINDOW = dt.timedelta(minutes=50)
-_DRY_MINUTES = 50
+_MAX_STEP = dt.timedelta(seconds=90)
 
 
 def upcoming_rain(
     minutes: list[RainMinute], now: dt.datetime | None = None
 ) -> list[RainMinute]:
-    """Return the current and the later minutes of a rain forecast."""
+    """Return the minutes of a rain forecast from the current one for an hour."""
     now = now or dt_util.utcnow()
-    return [minute for minute in minutes if minute["datetime"] > now - _ONE_MINUTE]
+    return [
+        minute
+        for minute in minutes
+        if now - _ONE_MINUTE < minute["datetime"] <= now + _ONE_HOUR
+    ]
 
 
 def rain_expected(
@@ -53,14 +59,16 @@ def rain_expected(
     """
     Return whether rain is forecast within the next hour.
 
-    None if that is unknown, because too few of its minutes are left.
+    None if that is unknown, because minutes of the hour are missing.
     """
     now = now or dt_util.utcnow()
     upcoming = upcoming_rain(minutes, now)
     if any(minute["intensity"] > 0 for minute in upcoming):
         return True
-    covered = (
-        len(upcoming) >= _DRY_MINUTES and upcoming[-1]["datetime"] >= now + _DRY_WINDOW
+    # From the current minute on, so that a gap at the start counts as well.
+    times = [now, *(minute["datetime"] for minute in upcoming)]
+    covered = times[-1] >= now + _DRY_WINDOW and all(
+        later - earlier <= _MAX_STEP for earlier, later in itertools.pairwise(times)
     )
     return False if covered else None
 

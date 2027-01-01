@@ -35,13 +35,20 @@ def _minutes(*intensities: int, first: int = 0) -> str:
     )
 
 
+def _with_hole(start: int, end: int) -> str:
+    """Return a dry hour without the minutes from start up to end."""
+    return json.dumps(
+        {str(START + 60 * i): 0 for i in range(61) if not start <= i < end}
+    )
+
+
 def test_upcoming_rain() -> None:
     """The running minute counts, the earlier ones don't."""
     minutes = [
         {"datetime": NOW + dt.timedelta(minutes=m), "intensity": 1}
-        for m in (-2, -1, 0, 1)
+        for m in (-2, -1, 0, 1, 61)
     ]
-    assert upcoming_rain(minutes, NOW + dt.timedelta(seconds=30)) == minutes[2:]
+    assert upcoming_rain(minutes, NOW + dt.timedelta(seconds=30)) == minutes[2:4]
 
 
 async def test_rain_coming(hass: HomeAssistant, setup_integration: Callable) -> None:
@@ -64,6 +71,11 @@ async def test_rain_coming(hass: HomeAssistant, setup_integration: Callable) -> 
         # A few dry minutes say nothing about the rest of the hour.
         (_minutes(0, 0, 0), STATE_UNKNOWN),
         (_minutes(*[0] * 49), STATE_UNKNOWN),
+        # A hole in the hour, and a forecast that only begins later.
+        (_with_hole(20, 30), STATE_UNKNOWN),
+        (_minutes(*[0] * 50, first=11), STATE_UNKNOWN),
+        # Rain after the hour is not rain within it.
+        (_minutes(*[0] * 61, 5), STATE_OFF),
         # Only past minutes say nothing about the coming hour.
         (_minutes(5, 5, first=-10), STATE_UNKNOWN),
         # Rain that is over does not count.
