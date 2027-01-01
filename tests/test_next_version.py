@@ -42,3 +42,11 @@ def test_previous_stable_ignores_betas_and_sorts_numerically() -> None:
     """The changelog base is the highest stable tag, not the latest beta."""
     assert next_version.previous_stable(TAGS) == "2026.7.1"
     assert next_version.previous_stable(["2026.12.0-beta.1"]) == ""
+
+
+def test_withdrawn_release_is_no_changelog_base_but_keeps_its_number() -> None:
+    """Users of the last release still offered get the changes of both."""
+    tags = [*TAGS, "2026.12.0", "2026.12.1"]
+    assert next_version.previous_stable(tags) == "2026.12.0"
+    assert next_version.previous_stable([*tags, "2027.1.0"]) == "2027.1.0"
+    assert next_version.next_version(tags, 2026, 12, "stable") == "2026.12.2"

@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.idokep_hu.config_flow import name_from_input
 from custom_components.idokep_hu.const import DOMAIN
 from custom_components.idokep_hu.entity import location_unique_id
 
@@ -47,10 +48,31 @@ def mock_setup_entry() -> AsyncMock:
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (" vorylacu ", "vorylacu"),
+        ("https://www.idokep.hu/automata/vorylacu", "vorylacu"),
+        ("https://www.idokep.hu/automata/b%C3%A9la/", "béla"),
+        ("https://www.idokep.hu/automata/vorylacu?a=b/c#t", "vorylacu"),
+        ("idokep.hu/idojaras/Zsombó", "Zsombó"),
+        ("https://www.idokep.hu/elorejelzes/Budapest%20XI.%20ker", "Budapest XI. ker"),
+        ("https://www.idokep.hu/", "www.idokep.hu"),
+        ("a%20b", "a%20b"),
+        ("", ""),
+        ("/", ""),
+    ],
+)
+def test_name_from_input(text: str, expected: str) -> None:
+    """A copied address works as well as the name."""
+    assert name_from_input(text) == expected
+
+
+@pytest.mark.parametrize(
     ("input_location", "city", "saved_location"),
     [
         (" budapest ", "Budapest", "Budapest"),
         ("pecs", "Pécs", "Pécs"),
+        ("https://www.idokep.hu/idojaras/P%C3%A9cs", "Pécs", "Pécs"),
         # The API names the city only, also for the data of a district.
         ("Budapest xi kerület", "Budapest", "Budapest XI. ker"),
     ],
@@ -113,6 +135,7 @@ async def test_user_flow_errors_then_recovers(
     ("configured", "requested", "unique_id"),
     [
         ("Budapest", "budapest", "budapest"),
+        ("Budapest", "https://www.idokep.hu/30napos/Budapest", "budapest"),
         ("Budapest XI. ker", "Budapest 11. kerület", "budapest-xi-ker"),
         ("Budapest XI. kerület", "Budapest XI. ker", "budapest"),
     ],
@@ -186,7 +209,7 @@ async def test_reconfigure(
     assert result["step_id"] == "reconfigure"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"location": "pecs"}
+        result["flow_id"], {"location": "idokep.hu/idojaras/Pécs"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"

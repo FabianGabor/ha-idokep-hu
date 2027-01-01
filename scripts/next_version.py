@@ -17,6 +17,9 @@ from zoneinfo import ZoneInfo
 
 TAG_RE = re.compile(r"^(\d{4})\.(\d{1,2})\.(\d+)(?:-beta\.(\d+))?$")
 TIMEZONE = ZoneInfo("Europe/Budapest")
+# Stable releases turned into pre-releases afterwards. Their numbers stay taken,
+# but the next release notes also cover their changes: HACS stopped offering them.
+WITHDRAWN = frozenset({"2026.12.1"})
 
 
 def _stable_key(tag: str) -> tuple[int, int, int] | None:
@@ -47,8 +50,10 @@ def next_version(tags: list[str], year: int, month: int, channel: str) -> str:
 
 
 def previous_stable(tags: list[str]) -> str:
-    """Return the highest stable tag, or an empty string if there is none."""
-    stable = [(key, tag) for tag in tags if (key := _stable_key(tag))]
+    """Return the highest stable tag still offered, or an empty string."""
+    stable = [
+        (key, tag) for tag in tags if tag not in WITHDRAWN and (key := _stable_key(tag))
+    ]
     return max(stable)[1] if stable else ""
 
 

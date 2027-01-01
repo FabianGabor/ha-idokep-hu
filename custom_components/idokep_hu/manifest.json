@@ -16,7 +16,7 @@
     "aioidokep"
   ],
   "requirements": [
-    "aioidokep==0.2.0b1"
+    "aioidokep==0.2.0"
   ],
   "version": "2026.12.0"
 }
