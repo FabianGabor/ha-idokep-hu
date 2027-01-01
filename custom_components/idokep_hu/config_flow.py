@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 import probatio
 from aioidokep import (
@@ -38,7 +39,6 @@ from .const import (
 )
 from .entity import location_unique_id
 from .observations import observation_area
-from .stations import station_user
 from .takeover import async_find_legacy_entries, takeover_data
 
 if TYPE_CHECKING:
@@ -75,6 +75,15 @@ OPTIONS_SCHEMA = probatio.Schema(
         )
     }
 )
+
+
+def name_from_input(text: str) -> str:
+    """Return the name of a place or user, also from the address of its page."""
+    text = text.strip()
+    if "/" not in text:
+        return text
+    path = text.partition("?")[0].partition("#")[0].rstrip("/")
+    return unquote(path.rpartition("/")[2]).strip()
 
 
 async def async_resolve_location(hass: HomeAssistant, location: str) -> str:
@@ -199,7 +208,7 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
         """Add a new location."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            location = user_input[CONF_LOCATION].strip()
+            location = name_from_input(user_input[CONF_LOCATION])
             await self.async_set_unique_id(location_unique_id(location))
             self._abort_if_unique_id_configured()
             if self._location_is_configured(location):
@@ -224,7 +233,7 @@ class IdokepFlowHandler(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            location = user_input[CONF_LOCATION].strip()
+            location = name_from_input(user_input[CONF_LOCATION])
             same_location = location_matches(location, entry.data.get(CONF_LOCATION))
             unique_id = (
                 entry.unique_id
@@ -285,7 +294,7 @@ class IdokepStationFlow(ConfigSubentryFlow):
         """Ask for the user name and check that it has a station."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            user = station_user(user_input[CONF_USER])
+            user = name_from_input(user_input[CONF_USER])
             try:
                 station = await async_get_client(self.hass).get_station(user)
             except IdokepConnectionError:

@@ -20,7 +20,7 @@
           "location": "Location"
         },
         "data_description": {
-          "location": "Enter a settlement name as shown on Időkép, for example Győr. For a Budapest district use Budapest XI. ker (Budapest XI. kerület also works). Accents are optional."
+          "location": "Enter a settlement name as shown on Időkép, for example Győr. For a Budapest district use Budapest XI. ker (Budapest XI. kerület also works). Accents are optional. You can also paste the address of its page on idokep.hu."
         }
       },
       "reconfigure": {
@@ -30,7 +30,7 @@
           "location": "Location"
         },
         "data_description": {
-          "location": "Enter a settlement name as shown on Időkép, for example Győr. For a Budapest district use Budapest XI. ker (Budapest XI. kerület also works). Accents are optional."
+          "location": "Enter a settlement name as shown on Időkép, for example Győr. For a Budapest district use Budapest XI. ker (Budapest XI. kerület also works). Accents are optional. You can also paste the address of its page on idokep.hu."
         }
       }
     },

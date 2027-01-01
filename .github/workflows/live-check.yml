@@ -1,0 +1,58 @@
+name: Élő ellenőrzés
+
+# Tells whether the live services of Időkép still deliver data; the tests never
+# use the network. GitHub emails the maintainer when a scheduled run fails.
+# GitHub runs the schedule only from the default branch, main, so the
+# scheduled run checks the code of dev too. Until the workflow is on main, the
+# pushes to dev and beta are the only automatic runs there.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */4 * * *"
+  push:
+    branches: [dev, beta]
+  pull_request:
+    branches: [main, beta, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live data
+    strategy:
+      fail-fast: false
+      matrix:
+        # An empty ref is the commit of the event.
+        ref: ${{ github.event_name == 'schedule' && fromJSON('["main", "dev"]') || fromJSON('[""]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Python beállítása
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: uv beállítása
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: true
+
+      - name: Függőségek telepítése
+        run: uv sync --locked
+
+      - name: Élő adatok ellenőrzése
+        run: uv run --locked python scripts/live_check.py
+
+      - name: Az integráció kipróbálása élő adatokkal
+        # A second try, because a short outage is not worth an email.
+        run: >-
+          uv run --locked python -m pytest live ||
+          (sleep 60 && uv run --locked python -m pytest live)
